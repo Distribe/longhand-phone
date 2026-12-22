@@ -2,8 +2,8 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-b9W+9kSxZL7w0lulxP9D63dB8faklEoOIod20Y8BMSc=' 'sha256-n65qa0bnaiLKnAgiVmsjrzZ2kYfWbZOknnXBmMuB21Y=' 'sha256-7d86FPtPNYtKYB1OEbR1B+yllkrz5pToU0z2VA/h3Ac=' 'sha256-sRl5hoW6tOKQhDAlw78PafftuaZUim68SySD89d1BWg='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-b9W+9kSxZL7w0lulxP9D63dB8faklEoOIod20Y8BMSc=' 'sha256-n65qa0bnaiLKnAgiVmsjrzZ2kYfWbZOknnXBmMuB21Y=' 'sha256-yCL05UlHCoYaAZWBcDnkm5u19dFsfOyXu2/YV5f+oYg=' 'sha256-sRl5hoW6tOKQhDAlw78PafftuaZUim68SySD89d1BWg='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -161,6 +161,10 @@ body.padOn .pad{display:block}
 /* Save: an open circle until it's saved, then a closed one. Pressing it draws the ring shut and fills it. */
 #saveBtn{display:inline-flex;align-items:center;gap:7px}
 #saveWord{min-width:33px;text-align:left}
+#saveBtn{position:relative}
+#saveTip{position:absolute;right:-6px;bottom:calc(100% + 12px);display:flex;flex-direction:column;gap:3px;padding:8px 12px;background:var(--pane);border:1px solid #3a3a3a;border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,.45);color:var(--muted);text-align:left;pointer-events:none;opacity:0;visibility:hidden;transform:translateY(4px);transition:opacity .15s ease,transform .15s ease,visibility .15s}
+#saveBtn:hover #saveTip,#saveBtn:focus-visible #saveTip{opacity:1;visibility:visible;transform:none}
+#phoneSays:empty{display:none}
 #saveBtn svg{width:14px;height:14px;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.5}
 #saveBtn circle{transform-origin:8px 8px}
 #saveBtn .track{opacity:.75}
@@ -168,6 +172,7 @@ body.padOn .pad{display:block}
 #saveBtn .sweep{stroke-width:2;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transform:rotate(-90deg);opacity:0}
 #saveBtn .ripple{opacity:0}
 #saveBtn.saved .disc{transform:scale(1.12);opacity:1}
+#bar #saveBtn:not(.no):hover{color:var(--text)}
 #saveBtn.no{color:var(--accent)}
 #saveBtn.busy .sweep{opacity:1;stroke-dashoffset:.7;animation:turn .9s linear infinite}
 #saveBtn.closing .track{opacity:.3}
@@ -213,6 +218,8 @@ body.padOn .pad{display:block}
 @media (max-width:1180px){:root{--pageW:680px;--padW:250px;--side:58px}.note{width:200px}}
 @media (max-width:860px){
   :root{--padW:min(270px,76vw)}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  html,body,#shelf,#editor,#scroll,#paper,.sheet,.body,.pad,#old,#nav,#bar,#bar button{touch-action:pan-x pan-y}   /* (no zooming by pinch or double tap) */
   #shelf{padding:max(28px,env(safe-area-inset-top)) 20px 60px}
   #paper{padding-left:0;padding-right:0}
   .chapter{position:relative;margin-bottom:26px;overflow:hidden}
@@ -225,6 +232,7 @@ body.padOn .pad{display:block}
   body.oldOn #scroll{left:0;top:40%}
   #oldText{padding:8px 24px 40px}
   .oldHead{padding:max(6px,env(safe-area-inset-top)) 16px 6px}
+  .oldHead select{font-size:16px}
   .wide,#allow:not(.low),#count,#navEdge{display:none}
   #bar{gap:8px;padding:0 max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));overflow-x:auto;scrollbar-width:none}
   /* two rows: the modes and the wait, then the tools */
@@ -234,8 +242,12 @@ body.padOn .pad{display:block}
   #bar>button,#modes,#wait{min-height:30px}
   #wait{display:inline-flex;align-items:center}
   .grow{flex:0 0 100%;height:0}
+  /* Finish at the far left; everything else at the right */
+  #finishDraft,#finishAdd{order:1;margin-right:auto}
+  .grow~*{order:2}
   #finishDraft:has(+ #finishAdd:not([hidden])){display:none}
-  #sync:empty{display:none}
+  #bar:not(:has(#finishDraft:not([hidden]),#finishAdd:not([hidden]))) #padBtn{margin-left:auto}
+  #sync:empty,#saveTip{display:none}
   #modes button{padding:6px 5px}
   #modes i{margin:0 2px}
   .box input,.box select,.note textarea{font-size:16px}
@@ -270,9 +282,8 @@ body.padOn .pad{display:block}
     <span id="count"></span>
     <span id="sync"></span>
     <button id="oldBtn" title="Show or hide this chapter's earlier drafts" hidden><span class="wide">Earlier drafts</span><span class="slim">Drafts</span></button>
-    <button id="noteBtn" hidden title="Add a note to the selected words, or where the cursor is">+ Note</button>
     <button id="padBtn" title="Scratch pad (Ctrl + .)"><span class="wide">Scratch pad</span><span class="slim">Pad</span></button>
-    <button id="saveBtn" title="Save now (Ctrl + S). It saves by itself, too."><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="ripple" cx="8" cy="8" r="6"/><circle class="track" cx="8" cy="8" r="6"/><circle class="disc" cx="8" cy="8" r="6"/><circle class="sweep" cx="8" cy="8" r="6" pathLength="1"/></svg><span id="saveWord" role="status">Save</span></button>
+    <button id="saveBtn"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="ripple" cx="8" cy="8" r="6"/><circle class="track" cx="8" cy="8" r="6"/><circle class="disc" cx="8" cy="8" r="6"/><circle class="sweep" cx="8" cy="8" r="6" pathLength="1"/></svg><span id="saveWord" role="status">Save</span><span id="saveTip" role="tooltip"><span id="savedAt">Saves by itself</span><span id="phoneSays"></span></span></button>
     <button id="setBtn" title="Settings">&#9881;</button>
   </footer>
 </div>
@@ -924,7 +935,7 @@ body.padOn .pad{display:block}
     if (!dirty || !book) return writing;
     dirty = false;
     const f = file, text = JSON.stringify(book, null, 1);
-    writing = writing.then(() => store.write(f, text)).then(() => { if (!dirty && !store.phone) { saveSays(true); $('saveBtn').title = 'Save now (Ctrl + S). It saves by itself, too. Last saved at ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}); } return true; }, e => { dirty = true; saveSays(false, true); hint('Not saved yet: ' + (e && e.message || e) + '. Trying again.'); saveT = setTimeout(flush, 5000); return false; });
+    writing = writing.then(() => store.write(f, text)).then(() => { if (!dirty && !store.phone) { saveSays(true); $('savedAt').textContent = 'Last saved at ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}); } return true; }, e => { dirty = true; saveSays(false, true); hint('Not saved yet: ' + (e && e.message || e) + '. Trying again.'); saveT = setTimeout(flush, 5000); return false; });
     return writing;
   }
 
@@ -1137,8 +1148,10 @@ body.padOn .pad{display:block}
     let n = 0; for (const v of views) for (const d of v.leaf) { n++; d.classList.toggle('left', n % 2 === 0); const t = geo.paged ? String(n) : ''; if (d.firstChild.textContent !== t) d.firstChild.textContent = t; }
   }
   function measure() {
-    const vv = window.visualViewport, h = vv ? vv.height : innerHeight, st = document.documentElement.style;
-    st.setProperty('--vh', h + 'px'); $('editor').style.top = (vv ? vv.offsetTop : 0) + 'px';
+    // (what's visible is less than the screen when the phone's keyboard is up. If the browser itself has zoomed in, that
+    // doesn't count: following it would shrink the whole app to a corner of the page.)
+    const vv = window.visualViewport, zoomed = !!vv && vv.scale > 1.01, h = vv ? Math.min(innerHeight, vv.height * vv.scale) : innerHeight, st = document.documentElement.style;
+    st.setProperty('--vh', h + 'px'); $('editor').style.top = (vv && !zoomed ? vv.offsetTop : 0) + 'px';
     const H = $('scroll').clientHeight || h - 40;
     pageShape(H); st.setProperty('--below', Math.max(40, Math.round(H * .3)) + 'px');
     views.forEach(decorate);
@@ -1204,7 +1217,7 @@ body.padOn .pad{display:block}
     for (const p of placed) { p.box.style.left = p.left + 'px'; p.box.style.top = p.top + 'px'; drawnY.set(p.box, p); }
     let em = v.pad.querySelector('.empty');
     if (!notes.length && !em) { em = el('div', 'empty'); v.pad.prepend(em); }
-    if (em) { em.hidden = !!notes.length; em.textContent = v.ch.mode === 'draft' ? 'Click beside a line to leave a short note: 6 words at most.' : 'Click beside a line to write a note.'; }
+    if (em) { em.hidden = !!notes.length; em.textContent = v.ch.mode === 'draft' ? (store.phone ? 'Tap' : 'Click') + ' beside a line to leave a short note: 6 words at most.' : (store.phone ? 'Tap' : 'Click') + ' beside a line to write a note.'; }
   }
   function noteBox(v, n) {
     const box = el('div', 'note'), grip = el('div', 'grip'), t = el('textarea'); box.dataset.id = n.id; t.rows = 1; t.spellcheck = true; t.setAttribute('aria-label', 'Note');
@@ -1268,8 +1281,10 @@ body.padOn .pad{display:block}
   function noteChoices() {
     if (!noteAt || !views.includes(noteAt.v)) return null;
     const where = R.noteStage(noteAt.v.ch, noteAt.s, noteAt.e);
-    return where.ok ? {notes: autoNotes().map(a => ({label: a.text.trim(), color: a.color}))} : {why: where.msg};
+    const redo = noteAt.v.redo.length > 0;   // (is there anything to redo?)
+    return where.ok ? {redo, notes: autoNotes().map(a => ({label: a.text.trim(), color: a.color}))} : {redo, why: where.msg};
   }
+  function redoChosen() { const n = noteAt; if (n && views.includes(n.v)) { setActive(n.v); redo(n.v); } }
   function noteChosen(i) {   // -1: write your own
     const n = noteAt, a = autoNotes()[i]; if (!n || !views.includes(n.v)) return;
     setActive(n.v); if (i < 0) addNote(n.v, n.s, n.e, ''); else if (a) addNote(n.v, n.s, n.e, a.text.trim(), a.color);
@@ -1537,8 +1552,6 @@ body.padOn .pad{display:block}
   $('oldBtn').onclick = $('oldClose').onclick = () => { oldWant.set(active.ch.id, $('old').hidden); drawOld(); };
   $('oldPick').onchange = () => { oldPick.set(active.ch.id, +$('oldPick').value); drawOld(); };
   for (const k of ['copy', 'cut', 'dragstart', 'selectstart', 'contextmenu']) $('old').addEventListener(k, e => e.preventDefault());
-  $('noteBtn').onpointerdown = e => e.preventDefault();
-  $('noteBtn').onclick = () => { const l = lastSel; if (!l || !views.includes(l.v)) { hint('Pick some words first, or put the cursor where the note goes.'); return; } const w = l.e > l.s ? [l.s, l.e] : wordAt(l.v, l.s), r = $('noteBtn').getBoundingClientRect(); noteMenu(l.v, w[0], w[1], r.left, r.top - 230); };
   document.addEventListener('selectionchange', () => { const v = views.find(v => { const s = getSelection(); return s.rangeCount && v.body.contains(s.anchorNode); }); if (v) { const s = getSel(v); if (s) { lastSel = {v, ...s}; if (v === active) drawAllow(); } } });
   document.addEventListener('pointerdown', e => { if (!$('menu').contains(e.target)) closeMenu(); if (!$('nav').contains(e.target) && !$('navBtn').contains(e.target) && !$('menu').contains(e.target)) $('nav').classList.remove('open'); }, true);
   document.addEventListener('contextmenu', () => { noteAt = null; }, true);
@@ -1553,16 +1566,17 @@ body.padOn .pad{display:block}
   $('scroll').addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = setTimeout(() => {   // the chapter you've scrolled to is the one the bar is about
     if (!active || document.activeElement === active.body && !closed(active.ch)) return;
     const mid = innerHeight / 2, v = views.find(v => { const r = v.el.getBoundingClientRect(); return r.top <= mid && r.bottom >= mid; }); if (v) setActive(v); }, 120); }, {passive: true});
+  addEventListener('gesturestart', e => e.preventDefault(), {passive: false});   // (iPhone: a pinch doesn't zoom the page; the text size is in Settings)
   addEventListener('resize', measure); if (window.visualViewport) { visualViewport.addEventListener('resize', measure); visualViewport.addEventListener('scroll', measure); }
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else tick(); });
   addEventListener('pagehide', () => { flush(); });
   setInterval(tick, 1000); measure();
 
-  async function start(s) { store = s; $('noteBtn').hidden = !s.phone;   // (a phone has no right-click)
+  async function start(s) { store = s;
     loadSettings(await s.getSettings()); applySettings(); await shelf(); }
-  window.LH = {start, flush, takeIn, noteChoices, noteChosen, hint, dialog, el, shelf, get file() { return file; }, get dirty() { return dirty; }, get book() { return book; }, get settings() { return settings; },
+  window.LH = {start, flush, takeIn, noteChoices, noteChosen, redoChosen, hint, dialog, el, shelf, get file() { return file; }, get dirty() { return dirty; }, get book() { return book; }, get settings() { return settings; },
     setAuto(a) { loadSettings(JSON.stringify({...settings, auto: a})); }, sync(text) {   // (on the phone the circle says it, and words are kept for when something's wrong)
-      if (!store || !store.phone) { $('sync').textContent = text; return; }
+      if (!store || !store.phone) { $('phoneSays').textContent = text; const bad = /not/.test(text); $('sync').textContent = bad ? text : ''; if (!bad) $('sync').title = ''; return; }   // (on the laptop: over the Save button, and in the bar only if it isn't working)
       const fine = text === 'Saved' || text === 'Sending…'; saveSays(text === 'Saved' && !dirty, !fine); $('sync').textContent = fine ? '' : text; }};
 
   /* ---------- the laptop's store: Longhand.pyw ---------- */
