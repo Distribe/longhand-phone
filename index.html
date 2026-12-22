@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tAKYYg2KyhbVXb6ZYCXTPuy77LhWic0Pk8gtKDIcP8I=' 'sha256-GHNJHeyBp+CRNfOpfghZt0jwDdvC5/TMuisuYplPdaY=' 'sha256-Z3jV/qgFVwhDT444fsBGOvzHjYAQ0mhRBSMLh42jUGM=' 'sha256-sRl5hoW6tOKQhDAlw78PafftuaZUim68SySD89d1BWg='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lAhFUllZcxjIycjN+SQARAS69ZRZDyrtMYijrWYicq0=' 'sha256-GHNJHeyBp+CRNfOpfghZt0jwDdvC5/TMuisuYplPdaY=' 'sha256-NhtZXilP0Thkr4Gd/lUcykDzguwv/vxqHWrF/tuqwzw=' 'sha256-sRl5hoW6tOKQhDAlw78PafftuaZUim68SySD89d1BWg='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Longhand">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="apple-touch-icon" href="icon.png">
-<meta name="longhand-version" content="8912d11dfec6">
+<meta name="longhand-version" content="b349310b5754">
 <title>Longhand</title>
 <style>/* Longhand. A dark surround and a paper page, with very little else. The look follows NEO (MIT licence, (c) 2026 Hugh Howey). */
 :root{color-scheme:dark;--bg:#191919;--pane:#202020;--line:#2c2c2c;--text:#ddd;--muted:#8a8a8a;--accent:#c9a86a;
@@ -593,11 +593,15 @@ body.padOn .pad{display:block}
     ch.notes.push(note);
     return {ok: true, note};
   }
-  // A draft starts each session with a clean pad: earlier notes are kept, but only the editor shows them.
-  const visibleNotes = (ch, session) => waiting(ch) ? [] : ch.mode === 'draft' ? ch.notes.filter(n => n.stage === 'draft' && n.session === session) : ch.notes;
-  function canChangeNote(ch, n, session) {
+  // A draft starts each session with a clean pad: earlier notes are kept, but only the editor shows them. The phone and
+  // the laptop share a session: 'since' is when it began, and notes made after that show whichever one they were made on.
+  const SESSION = 4 * HOUR;   // (opening Longhand, on either, carries on from the last 4 hours)
+  const noteTime = n => parseInt(n.id.slice(-8), 36) || 0;   // (an id ends with when it was made: see newId)
+  const thisSession = (n, session, since = Infinity) => n.stage === 'draft' && (n.session === session || noteTime(n) >= since);
+  const visibleNotes = (ch, session, since) => waiting(ch) ? [] : ch.mode === 'draft' ? ch.notes.filter(n => thisSession(n, session, since)) : ch.notes;
+  function canChangeNote(ch, n, session, since) {
     if (waiting(ch)) return false;
-    if (ch.mode === 'draft') return n.stage === 'draft' && n.session === session;
+    if (ch.mode === 'draft') return thisSession(n, session, since);
     if (ch.blocks.some(b => !b.open && n.s < b.e && n.e > b.s)) return false;
     return ch.mode === 'review' ? n.stage === 'review' : true;
   }
@@ -689,7 +693,7 @@ body.padOn .pad{display:block}
     return {book: {...mine, title: f('title'), author: f('author'), chapters: chapters.length ? chapters : [newChapter()]}, copies};
   }
 
-  const api = {MIN, HOUR, DAY, LIVE, NEW_MAX, NEW_SPAN, NOTE, MODES, COLORS, NAMES, WHY, words, count, dash, liveStart, splice, mapRange, mapMarks,
+  const api = {MIN, HOUR, DAY, SESSION, LIVE, NEW_MAX, NEW_SPAN, NOTE, MODES, COLORS, NAMES, WHY, words, count, dash, liveStart, splice, mapRange, mapMarks,
     delay, target, request, cancel, draftNo, waiting, finishDraft, askRedraft, openBlock, finishAddition, settle, newIn, check, apply, undo, canFormat, format,
     noteStage, noteWords, addNote, visibleNotes, canChangeNote, noteLimit, clipWords, newId, newChapter, newBook, cleanBook, mergeBooks};
   if (typeof module !== 'undefined') module.exports = api; else root.R = api;
@@ -893,7 +897,7 @@ body.padOn .pad{display:block}
   'use strict';
   const $ = id => document.getElementById(id), now = () => Date.now();
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const session = R.newId('s');   // (one run of the app: a draft's pad starts clean each time)
+  let session = R.newId('s'), since = Date.now() - R.SESSION, lastTouch = Date.now();   // (a draft's pad starts clean each session: see R.visibleNotes)
   const DEFAULTS = {theme: 'paper', page: 'paperback', pt: 11, zoom: 100, typewriter: true, hyphens: true, dashes: true, pad: true, color: 'blue',
     auto: [{text: 'cut', color: 'red'}, {text: 'confusing', color: 'blue'}, {text: 'more context', color: 'green'}]};
   let store = null, settings = {...DEFAULTS}, book = null, file = '', views = [], active = null, lastSel = null, composing = false;
@@ -1223,7 +1227,7 @@ body.padOn .pad{display:block}
       else for (let i = Math.floor(t.top / step); i <= Math.floor(z.bottom / step); i++) bar(Math.max(t.top, i * step + geo.top), Math.min(z.bottom, i * step + geo.pageH - geo.top));   // (not across the gap between pages)
       if (b.open) line(b.freeze);
     }
-    const notes = R.visibleNotes(ch, session);
+    const notes = R.visibleNotes(ch, session, since);
     if (settings.pad) {
       const at = {}, w = v.sheet.clientWidth;
       for (const n of [...notes].sort((a, b) => a.s - b.s)) {
@@ -1244,7 +1248,7 @@ body.padOn .pad{display:block}
     for (const n of notes) {
       let box = have.get(n.id); have.delete(n.id);
       if (!box) { box = noteBox(v, n); v.pad.append(box); }
-      const t = box.querySelector('textarea'), can = R.canChangeNote(v.ch, n, session);
+      const t = box.querySelector('textarea'), can = R.canChangeNote(v.ch, n, session, since);
       box.className = 'note ' + n.color + (can ? '' : ' fixed'); t.readOnly = !can; box.querySelector('.grip').hidden = !can;
       if (t.value !== n.text) t.value = n.text;
       t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px';
@@ -1276,7 +1280,7 @@ body.padOn .pad{display:block}
       };
     };
     t.oninput = () => {
-      const k = cur(); if (!k || !R.canChangeNote(v.ch, k, session)) return;
+      const k = cur(); if (!k || !R.canChangeNote(v.ch, k, session, since)) return;
       const lim = R.noteLimit(v.ch, k), cut = R.clipWords(t.value, lim);
       if (cut !== t.value) { const over = R.noteWords(t.value) > lim; t.value = cut; if (over) hint(`Notes here are ${lim} words at most.`); }
       k.text = t.value; changed(); decorate(v);
@@ -1284,7 +1288,7 @@ body.padOn .pad{display:block}
     t.onkeydown = e => { if (e.key === 'Escape') t.blur(); };
     const glow = on => { if (!HL) return; HL['n-on'].clear(); const k = on && cur(); if (k && k.e > k.s) HL['n-on'].add(rangeOf(v, k.s, k.e)); const d = v.over.querySelector(`[data-n="${n.id}"]`); if (d) d.classList.toggle('on', on); };
     t.onfocus = () => { setActive(v); glow(true); }; box.onmouseenter = () => glow(true); box.onmouseleave = () => { if (document.activeElement !== t) glow(false); };
-    t.onblur = () => { glow(false); const k = cur(); if (k && !k.text.trim() && R.canChangeNote(v.ch, k, session)) drop(); };
+    t.onblur = () => { glow(false); const k = cur(); if (k && !k.text.trim() && R.canChangeNote(v.ch, k, session, since)) drop(); };
     box.append(grip, t); return box;
   }
   function wordAt(v, off) {   // the word at a place, or the last one before it on the same line
@@ -1595,6 +1599,10 @@ body.padOn .pad{display:block}
   document.addEventListener('selectionchange', () => { const v = views.find(v => { const s = getSelection(); return s.rangeCount && v.body.contains(s.anchorNode); }); if (v) { const s = getSel(v); if (s) { lastSel = {v, ...s}; if (v === active) drawAllow(); } } });
   document.addEventListener('pointerdown', e => { if (!$('menu').contains(e.target)) closeMenu(); if (!$('nav').contains(e.target) && !$('navBtn').contains(e.target) && !$('menu').contains(e.target)) $('nav').classList.remove('open'); }, true);
   document.addEventListener('contextmenu', () => { noteAt = null; }, true);
+  for (const k of ['pointerdown', 'keydown']) document.addEventListener(k, () => {   // (left open and come back to after 4 hours or more: a new session)
+    const t = now(), away = t - lastTouch; lastTouch = t; if (away < R.SESSION) return;
+    session = R.newId('s'); since = t - R.SESSION; views.forEach(decorate);
+  }, true);
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') closeMenu();
     if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[-_=+0]$/.test(e.key)) { e.preventDefault(); if (book) zoom(e.key === '0' ? 0 : /[=+]/.test(e.key) ? 1 : -1); }
