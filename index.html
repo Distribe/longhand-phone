@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tAKYYg2KyhbVXb6ZYCXTPuy77LhWic0Pk8gtKDIcP8I=' 'sha256-GHNJHeyBp+CRNfOpfghZt0jwDdvC5/TMuisuYplPdaY=' 'sha256-16HdNrk9RabpF8hvJ/SgWOdbrD60vIB35WkmVGNlz+c=' 'sha256-sRl5hoW6tOKQhDAlw78PafftuaZUim68SySD89d1BWg='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tAKYYg2KyhbVXb6ZYCXTPuy77LhWic0Pk8gtKDIcP8I=' 'sha256-GHNJHeyBp+CRNfOpfghZt0jwDdvC5/TMuisuYplPdaY=' 'sha256-sU9SuoNZvhn6A7E8tc++3a9teN5NiJAThaXINVy+fN4=' 'sha256-sRl5hoW6tOKQhDAlw78PafftuaZUim68SySD89d1BWg='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Longhand">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="apple-touch-icon" href="icon.png">
-<meta name="longhand-version" content="d25829fe2203">
+<meta name="longhand-version" content="08dec729e750">
 <title>Longhand</title>
 <style>/* Longhand. A dark surround and a paper page, with very little else. The look follows NEO (MIT licence, (c) 2026 Hugh Howey). */
 :root{color-scheme:dark;--bg:#191919;--pane:#202020;--line:#2c2c2c;--text:#ddd;--muted:#8a8a8a;--accent:#c9a86a;
@@ -240,6 +240,7 @@ body.padOn .pad{display:block}
   /* two rows: the modes and the wait, then the tools */
   body{--barH:calc(66px + env(safe-area-inset-bottom))}
   #bar{flex-wrap:wrap;align-content:center;gap:0 10px;padding-bottom:env(safe-area-inset-bottom)}
+  body.keys{--barH:62px}body.keys #bar{padding-bottom:0}   /* (the keyboard covers the iPhone's home bar, so no room is left for it) */
   #bar>*{opacity:1}
   #bar>button,#modes,#wait{min-height:30px}
   #wait{display:inline-flex;align-items:center}
@@ -1153,7 +1154,7 @@ body.padOn .pad{display:block}
       geo.pageH = h; geo.top = top; set('pageW', w); set('pageH', h); set('top', top); set('foot', h - top - text); set('textH', text); set('side', Math.round(w * .103)); set('between', BETWEEN);
       first = top + 7 * lh;
     } else for (const k of ['pageW', 'pageH', 'side', 'top', 'foot']) st.removeProperty('--' + k);
-    st.setProperty('--above', Math.max(40, Math.round(H * .7 - first)) + 'px');
+    st.setProperty('--above', (store && store.phone ? 0 : Math.max(40, Math.round(H * .7 - first))) + 'px');   // (a phone has no room to spare above the first page)
   }
   // The sheets of paper behind a chapter: as many as its words have run to. Page numbers go on through the book.
   function leaves(v) {
@@ -1174,14 +1175,23 @@ body.padOn .pad{display:block}
   function numberPages() {
     let n = 0; for (const v of views) for (const d of v.leaf) { n++; d.classList.toggle('left', n % 2 === 0); const t = geo.paged ? String(n) : ''; if (d.firstChild.textContent !== t) d.firstChild.textContent = t; }
   }
+  // How much of the screen there is. On the phone it's what the keyboard leaves, but only while something is being typed in:
+  // iPhones can go on giving the smaller height after the keyboard has gone, and slide the page up under it meanwhile.
+  // If the browser itself has zoomed in, that doesn't count: following it would shrink the app to a corner of the page.
+  const tallest = {}, ownIcon = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  let lastH = 0;
   function measure() {
-    // (what's visible is less than the screen when the phone's keyboard is up. If the browser itself has zoomed in, that
-    // doesn't count: following it would shrink the whole app to a corner of the page.)
-    const vv = window.visualViewport, zoomed = !!vv && vv.scale > 1.01, h = vv ? Math.min(innerHeight, vv.height * vv.scale) : innerHeight, st = document.documentElement.style;
-    st.setProperty('--vh', h + 'px'); $('editor').style.top = (vv && !zoomed ? vv.offsetTop : 0) + 'px';
+    const vv = window.visualViewport, st = document.documentElement.style, a = document.activeElement, phone = !!(store && store.phone), zoomed = !!vv && vv.scale > 1.01;
+    const typing = !phone || !!a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox');
+    let full = innerHeight; if (phone && ownIcon()) full = tallest[innerWidth] = Math.max(tallest[innerWidth] || 0, innerHeight);   // (from its own icon there are no browser bars to come and go)
+    const h = Math.round(typing && vv ? Math.min(full, vv.height * vv.scale) : full), keys = phone && full - h > 120;
+    if (phone && !typing && (scrollY || document.documentElement.scrollTop)) scrollTo(0, 0);
+    st.setProperty('--vh', h + 'px'); $('editor').style.top = (vv && typing && !zoomed ? Math.max(0, phone ? vv.pageTop : vv.offsetTop) : 0) + 'px'; document.body.classList.toggle('keys', keys);
     const H = $('scroll').clientHeight || h - 40;
     pageShape(H); st.setProperty('--below', Math.max(40, Math.round(H * .3)) + 'px');
     views.forEach(decorate);
+    if (phone && keys && h !== lastH && active && a === active.body) keepCaret(active);   // (the line being written stays in sight as the keyboard comes up)
+    lastH = h;
   }
 
   /* ---------- what's drawn over the words: fading, the freeze line, note markers, additions ---------- */
@@ -1594,6 +1604,7 @@ body.padOn .pad{display:block}
     if (!active || document.activeElement === active.body && !closed(active.ch)) return;
     const mid = innerHeight / 2, v = views.find(v => { const r = v.el.getBoundingClientRect(); return r.top <= mid && r.bottom >= mid; }); if (v) setActive(v); }, 120); }, {passive: true});
   addEventListener('gesturestart', e => e.preventDefault(), {passive: false});   // (iPhone: a pinch doesn't zoom the page; the text size is in Settings)
+  for (const k of ['focusin', 'focusout']) document.addEventListener(k, () => { if (store && store.phone) for (const ms of [0, 350]) setTimeout(measure, ms); });   // (the phone's keyboard coming and going)
   addEventListener('resize', measure); if (window.visualViewport) { visualViewport.addEventListener('resize', measure); visualViewport.addEventListener('scroll', measure); }
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else tick(); });
   addEventListener('pagehide', () => { flush(); });
