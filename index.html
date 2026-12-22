@@ -1,0 +1,1608 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-b9W+9kSxZL7w0lulxP9D63dB8faklEoOIod20Y8BMSc=' 'sha256-n65qa0bnaiLKnAgiVmsjrzZ2kYfWbZOknnXBmMuB21Y=' 'sha256-7d86FPtPNYtKYB1OEbR1B+yllkrz5pToU0z2VA/h3Ac=' 'sha256-sRl5hoW6tOKQhDAlw78PafftuaZUim68SySD89d1BWg='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Longhand">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Longhand</title>
+<style>/* Longhand. A dark surround and a paper page, with very little else. The look follows NEO (MIT licence, (c) 2026 Hugh Howey). */
+:root{color-scheme:dark;--bg:#191919;--pane:#202020;--line:#2c2c2c;--text:#ddd;--muted:#8a8a8a;--accent:#c9a86a;
+  --paper:#f6f3ea;--ink:#1f1d1b;--ink70:rgba(31,29,27,.7);--headc:#7d7970;--edge:#dedad0;
+  --serif:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --blue:#2b62c4;--red:#c0392b;--green:#2f7d46;--blueT:rgba(43,98,196,.13);--redT:rgba(192,57,43,.13);--greenT:rgba(47,125,70,.14);
+  --pblue:#7ea9f2;--pred:#ee8577;--pgreen:#7fc795;
+  --size:18px;--lh:31px;--pageW:clamp(620px,44vw,760px);--side:72px;--padW:290px;--barH:40px;--vh:100vh;--above:40px;--below:40vh}
+body.night{--edge:#34322e;--paper:#1f1e1c;--ink:#d6d2c6;--ink70:rgba(214,210,198,.7);--headc:#918b7d;
+  --blue:#7ea9f2;--red:#ee8577;--green:#7fc795;--blueT:rgba(126,169,242,.17);--redT:rgba(238,133,119,.17);--greenT:rgba(127,199,149,.17)}
+body.sepia{--edge:#cfc2a2;--paper:#f0e4c8;--ink:#3b2f20;--ink70:rgba(59,47,32,.7);--headc:#8c7a5c}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:"Segoe UI",-apple-system,BlinkMacSystemFont,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+[hidden]{display:none!important}
+.quiet{border:1px solid #3a3a3a;color:var(--muted);border-radius:6px;padding:5px 12px;font-size:12px}
+.quiet:hover{color:var(--accent);border-color:var(--accent)}
+.grow{flex:1}
+.slim{display:none}
+
+/* the shelf */
+#shelf{position:absolute;inset:0;overflow:auto;padding:48px 60px 80px}
+#shelf header{display:flex;justify-content:space-between;align-items:center;margin-bottom:36px}
+#shelf h1{font-size:22px;letter-spacing:10px;font-weight:300;color:var(--accent)}
+#books{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-end;padding-bottom:12px;border-bottom:4px solid #2e2a24}
+.book{width:124px;height:178px;border-radius:3px 6px 6px 3px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;padding:16px 12px 12px 16px;
+  background:#34302a;box-shadow:inset 4px 0 6px -3px rgba(0,0,0,.6),2px 3px 8px rgba(0,0,0,.45);transition:transform .12s ease}
+.book:hover{transform:translateY(-5px)}
+.book b{font:400 16px/1.25 Georgia,serif;color:#efe6d2;overflow:hidden;overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical}
+.book small{color:#a59b86;font-size:11px}
+.book.new{background:none;box-shadow:none;border:1px dashed #444;color:var(--muted);align-items:center;justify-content:center;padding:0;font-size:13px}
+.book.new:hover{color:var(--accent);border-color:var(--accent)}
+
+/* the page */
+#editor{position:absolute;inset:0;height:var(--vh)}
+#scroll{position:absolute;left:0;right:0;top:0;bottom:var(--barH);overflow-y:auto;overflow-x:hidden;overflow-anchor:none}
+#paper{padding:40px 20px 0}
+body.typewriter #paper{padding-top:var(--above);padding-bottom:var(--below)}
+.chapter{display:flex;justify-content:center;gap:18px;margin-bottom:44px}
+.sheet{position:relative;flex:0 1 var(--pageW);min-width:0;min-height:calc(var(--vh)*.88);color:var(--ink);padding:70px var(--side) 90px}
+/* the paper itself: a photograph-like texture (paper.jpg) laid over the page's colour, shaded towards the spine.
+   The colour is that of cream book paper (Munken Premium Cream, CIE whiteness 66): much nearer white than photographs suggest */
+.leaf{position:absolute;left:0;right:0;top:0;bottom:0;background-color:var(--paper);background-image:url("paper.jpg");background-size:640px;background-blend-mode:multiply;border-radius:1px 3px 3px 1px;
+  box-shadow:1px 0 0 var(--edge),2px 1px 0 rgba(0,0,0,.35),3px 1px 0 var(--edge),4px 2px 0 rgba(0,0,0,.35),5px 2px 0 var(--edge),6px 10px 34px rgba(0,0,0,.6)}
+.leaf::before{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,rgba(40,34,26,.20),rgba(40,34,26,.085) 1.8%,rgba(40,34,26,.03) 5%,transparent 10%,transparent 90%,rgba(40,34,26,.025))}
+.leaf.left{border-radius:3px 1px 1px 3px;box-shadow:-1px 0 0 var(--edge),-2px 1px 0 rgba(0,0,0,.35),-3px 1px 0 var(--edge),-4px 2px 0 rgba(0,0,0,.35),-5px 2px 0 var(--edge),-6px 10px 34px rgba(0,0,0,.6)}
+.leaf.left::before{transform:scaleX(-1)}
+.leaf i{position:absolute;left:0;right:0;bottom:calc(var(--foot)*.45);text-align:center;font:normal calc(var(--size)*.82)/1 var(--serif);color:var(--headc)}
+.sheet>.head,.sheet>.body,.sheet>.shut{position:relative}
+/* real pages: the text runs down one and on to the next (where the browser can: the phone has one long page instead) */
+body.paged .sheet{flex:0 0 var(--pageW);min-height:var(--pageH);padding:var(--top) var(--side) var(--foot)}
+body.paged .leaf{bottom:auto;height:var(--pageH)}
+body.paged .head{position:absolute;left:var(--side);right:var(--side);top:calc(var(--top) + var(--lh)*2);margin:0}
+body.paged .body{column-count:1;column-gap:0;column-fill:auto;column-height:var(--textH);column-wrap:wrap;row-gap:calc(var(--pageH) + var(--between) - var(--textH));orphans:1;widows:1}
+body.paged .body p:first-child{padding-top:var(--headH)}
+body.paged .body.blank::before{top:var(--headH)}
+body.paged .shut{padding-top:calc(var(--headH) + 40px)}
+.head{text-align:center;color:var(--headc);font-family:var(--serif);margin-bottom:48px;font-size:calc(var(--size)*.78);letter-spacing:.2em}
+.head .t{display:block;outline:none;font-size:calc(var(--size)*1.5);letter-spacing:.01em;color:var(--ink);margin-top:10px;min-height:1.3em;line-height:1.3}
+.head .t:empty::before{content:'Chapter title';color:var(--headc);opacity:.45}
+.body{font-family:var(--serif);font-size:var(--size);line-height:var(--lh);text-align:justify;hyphens:auto;-webkit-hyphens:auto;hyphenate-limit-chars:7 3 3;outline:none;min-height:60px;caret-color:var(--ink)}
+.body p{white-space:pre-wrap;overflow-wrap:break-word;text-indent:1.5em}
+.body p:first-child{text-indent:0}
+.body.blank::before{content:'Begin…';position:absolute;color:var(--headc);opacity:.6;font-style:italic;pointer-events:none}
+.sheet ::selection{background:rgba(201,168,106,.35)}
+::highlight(frozen){color:var(--ink70)}
+::highlight(n-blue){background-color:var(--blueT)}
+::highlight(n-red){background-color:var(--redT)}
+::highlight(n-green){background-color:var(--greenT)}
+::highlight(n-on){background-color:rgba(201,168,106,.4)}
+.over{position:absolute;inset:0;pointer-events:none}
+.line{position:absolute;width:2px;background:var(--accent);border-radius:1px}
+.blk{position:absolute;left:calc(var(--side) - 8px);width:3px;border-radius:2px;background:var(--accent);opacity:.55;pointer-events:auto}
+.blk.open{opacity:1}
+.dot{position:absolute;width:9px;height:9px;border-radius:50%;pointer-events:auto;cursor:pointer;padding:0}
+.dot::after{content:'';position:absolute;inset:-6px}
+.dot.on{box-shadow:0 0 0 3px rgba(201,168,106,.5)}
+.dot.blue{background:var(--blue)}.dot.red{background:var(--red)}.dot.green{background:var(--green)}
+
+/* a chapter that's waiting: nothing of it shows */
+.locked .body,.locked .over{display:none}
+.shut{padding:70px 0 90px;text-align:center;color:var(--headc);font-size:14px;line-height:1.8}
+.shut b{display:block;font-weight:normal;letter-spacing:2px;text-transform:uppercase;font-size:12px}
+.locked .pad{cursor:default}
+
+/* an earlier draft, on the left: to read, never to change or copy */
+#old{position:absolute;left:0;top:0;bottom:var(--barH);width:min(38vw,560px);overflow-y:auto;background:var(--paper) url("paper.jpg") 0 0/640px local;background-blend-mode:multiply;color:var(--ink70);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;box-shadow:4px 0 24px rgba(0,0,0,.5);z-index:20}
+body.oldOn #scroll{left:min(38vw,560px)}
+.oldHead{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--paper);font-size:12px;z-index:1}
+.oldHead select{font:inherit;color:var(--headc);background:none;border:0;letter-spacing:1.5px;text-transform:uppercase}
+.oldHead select option{color:#ddd;background:#202020}
+.oldHead button{font-size:18px;color:var(--headc)}
+#oldText{padding:24px 44px 80px;font-family:var(--serif);font-size:calc(var(--size)*.9);line-height:1.45;text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+#oldText p{white-space:pre-wrap;overflow-wrap:break-word;text-indent:1.5em;min-height:1.45em}
+#oldText p:first-child{text-indent:0}
+#oldText .b{font-weight:bold}#oldText .i{font-style:italic}
+#oldText .blue{background:var(--blueT)}#oldText .red{background:var(--redT)}#oldText .green{background:var(--greenT)}
+#oldText .said{font:13px/1.4 "Segoe UI",-apple-system,sans-serif;background:none;margin:3px 0 5px 2em;padding-left:9px;border-left:2px solid}
+#oldText .said.blue{color:var(--blue)}#oldText .said.red{color:var(--red)}#oldText .said.green{color:var(--green)}
+
+/* the scratch pad */
+.pad{display:none;position:relative;flex:0 0 var(--padW);border-left:1px solid var(--line);cursor:text}
+body.padOn .pad{display:block}
+.pad .empty{padding:78px 16px;color:#5f5f5f;font-size:13px;line-height:1.5;pointer-events:none}
+.note{position:absolute;width:210px;border:1px solid transparent;border-radius:4px;cursor:default}
+.note:hover,.note:focus-within{border-color:#3c3c3c;background:var(--pane)}
+.note:focus-within{z-index:5}
+.note .grip{height:12px;cursor:grab;display:flex;gap:7px;align-items:center;padding:0 6px;opacity:0;touch-action:none}
+.note:hover .grip,.note:focus-within .grip{opacity:1}
+.note:focus-within .grip{height:22px}
+.note .grip button{width:12px;height:12px;border-radius:50%;display:none}
+.note:focus-within .grip button{display:block}
+.note .grip .x{width:auto;height:auto;margin-left:auto;color:var(--muted);font-size:14px;line-height:1}
+.c-blue{background:var(--pblue)!important}.c-red{background:var(--pred)!important}.c-green{background:var(--pgreen)!important}
+.note textarea{display:block;width:100%;resize:none;overflow:hidden;border:0;outline:0;background:none;font:14px/1.4 "Segoe UI",-apple-system,sans-serif;padding:0 7px 6px}
+.note.blue textarea{color:var(--pblue)}.note.red textarea{color:var(--pred)}.note.green textarea{color:var(--pgreen)}
+.note.fixed textarea{cursor:default}
+
+/* chapters, on the left */
+#navEdge{position:fixed;left:0;top:0;bottom:var(--barH);width:14px;z-index:60}
+#nav{position:fixed;left:0;top:0;bottom:var(--barH);width:260px;background:var(--pane);border-right:1px solid var(--line);transform:translateX(-101%);transition:transform .18s ease;z-index:70;overflow-y:auto;padding:28px 0 20px}
+#nav.open,#nav:focus-within{transform:none}
+.navHead{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);padding:0 18px 14px}
+.navItem{display:block;width:100%;text-align:left;padding:9px 18px 10px;border-left:3px solid transparent;font-size:13px;color:#aaa}
+.navItem:hover{background:#282828}
+.navItem.cur{border-left-color:var(--accent);color:#eee}
+.navItem span{display:flex;justify-content:space-between;gap:10px}
+.navItem span b{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.navItem small{color:#777;font-size:11px;white-space:nowrap}
+#navAdd{margin:14px 18px}
+
+/* the bar along the bottom */
+#bar{position:absolute;left:0;right:0;bottom:0;height:var(--barH);background:var(--bg);border-top:1px solid #262626;display:flex;align-items:center;gap:16px;padding:0 14px;font-size:12px;color:var(--muted);z-index:80;white-space:nowrap}
+#bar>*{opacity:.6;transition:opacity .15s ease}
+#bar:hover>*,#bar:focus-within>*,#wait:not(:empty),#allow.low{opacity:1}
+#bar button:hover{color:var(--accent)}
+#modes{display:flex;align-items:center}
+#modes button{padding:4px 9px;border-radius:5px}
+#modes button.on{color:#191919;background:var(--accent);opacity:1}
+#modes i{width:1px;height:14px;background:#444;margin:0 5px}
+#wait{color:var(--accent);font-variant-numeric:tabular-nums}
+#wait button{color:var(--muted);text-decoration:underline;margin-left:7px}
+#allow.low{color:var(--pred)}
+#count{font-variant-numeric:tabular-nums}
+#padBtn.on{color:var(--accent)}
+#oldBtn.on,#finishDraft:hover{color:var(--accent)}
+/* Save: an open circle until it's saved, then a closed one. Pressing it draws the ring shut and fills it. */
+#saveBtn{display:inline-flex;align-items:center;gap:7px}
+#saveWord{min-width:33px;text-align:left}
+#saveBtn svg{width:14px;height:14px;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.5}
+#saveBtn circle{transform-origin:8px 8px}
+#saveBtn .track{opacity:.75}
+#saveBtn .disc{fill:currentColor;stroke:none;transform:scale(0);opacity:0;transition:transform .3s ease,opacity .3s ease}
+#saveBtn .sweep{stroke-width:2;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transform:rotate(-90deg);opacity:0}
+#saveBtn .ripple{opacity:0}
+#saveBtn.saved .disc{transform:scale(1.12);opacity:1}
+#saveBtn.no{color:var(--accent)}
+#saveBtn.busy .sweep{opacity:1;stroke-dashoffset:.7;animation:turn .9s linear infinite}
+#saveBtn.closing .track{opacity:.3}
+#saveBtn.closing .sweep{opacity:1;animation:sweep .42s cubic-bezier(.6,0,.25,1) both}
+#saveBtn.closing .disc{transition:none;animation:fill .46s cubic-bezier(.3,1.7,.5,1) .36s both}
+#saveBtn.closing .ripple{animation:ripple .6s ease-out .46s both}
+#saveBtn.closing #saveWord{animation:word .35s ease-out .38s}
+@keyframes turn{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}
+@keyframes sweep{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes fill{from{transform:scale(0);opacity:.4}to{transform:scale(1.12);opacity:1}}
+@keyframes ripple{from{transform:scale(1);opacity:.6}to{transform:scale(2.1);opacity:0}}
+@keyframes word{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+#finishAdd{color:var(--accent)}
+
+/* menus, boxes, messages */
+.pop{position:fixed;z-index:100;background:var(--pane);border:1px solid #3a3a3a;border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,.45);padding:5px;min-width:180px;font-size:13px}
+.pop button{display:flex;gap:9px;align-items:center;width:100%;text-align:left;padding:7px 10px;border-radius:5px}
+.pop button:hover,.pop button:focus-visible{background:#2d2d2d}
+.pop button i{width:9px;height:9px;border-radius:50%;flex:none}
+.pop hr{border:0;border-top:1px solid #333;margin:5px 4px}
+.pop p{padding:7px 10px;color:var(--muted);max-width:260px;line-height:1.4}
+.shade{position:fixed;inset:0;z-index:110;background:rgba(12,12,12,.6);display:flex;align-items:center;justify-content:center;padding:20px}
+.box{background:var(--pane);border:1px solid #3a3a3a;border-radius:10px;padding:22px 24px;width:min(440px,100%);max-height:88vh;overflow:auto;font-size:14px;line-height:1.5}
+.box h2{font-size:17px;font-weight:600;margin-bottom:10px}
+.box h3{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-weight:400;margin:20px 0 8px}
+.box p{margin-bottom:10px;color:#bbb}
+.box input,.box select{font:inherit;color:var(--text);background:#191919;border:1px solid #3a3a3a;border-radius:6px;padding:7px 9px;width:100%}
+.box input[type=checkbox]{width:auto;accent-color:var(--accent)}
+.box label{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+.box label>span{flex:1}
+.box label select{width:130px}
+.box .err{color:var(--pred);min-height:1.2em}
+.row{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.btn{border:1px solid #444;border-radius:6px;padding:7px 14px}
+.btn:hover{border-color:var(--accent)}
+.btn.gold{background:var(--accent);color:#191919;border-color:var(--accent)}
+.btn.danger{color:var(--pred)}
+.auto{display:flex;gap:8px;margin-bottom:7px;align-items:center}
+.auto select{width:92px}
+#hint{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);z-index:120;background:#2a2a2a;border:1px solid #444;border-radius:8px;padding:9px 16px;font-size:13px;max-width:min(460px,92vw);text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+
+/* a narrow window, or a phone: the page fills the screen and the pad slides over it from the right */
+@media (max-width:1180px){:root{--pageW:680px;--padW:250px;--side:58px}.note{width:200px}}
+@media (max-width:860px){
+  :root{--padW:min(270px,76vw)}
+  #shelf{padding:max(28px,env(safe-area-inset-top)) 20px 60px}
+  #paper{padding-left:0;padding-right:0}
+  .chapter{position:relative;margin-bottom:26px;overflow:hidden}
+  .sheet{flex:1 1 100%;padding:44px 24px 70px 34px}
+  .leaf,.leaf.left{border-radius:0;box-shadow:none}.leaf::before{display:none}
+  .blk{left:30px;width:2px}  body.padOn .pad{position:absolute;right:0;top:0;bottom:0;width:var(--padW);background:var(--bg);z-index:6}
+  .pad .empty{padding-top:50px}
+  .slim{display:inline}
+  #old{right:0;bottom:auto;width:auto;height:40%;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+  body.oldOn #scroll{left:0;top:40%}
+  #oldText{padding:8px 24px 40px}
+  .oldHead{padding:max(6px,env(safe-area-inset-top)) 16px 6px}
+  .wide,#allow:not(.low),#count,#navEdge{display:none}
+  #bar{gap:8px;padding:0 max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));overflow-x:auto;scrollbar-width:none}
+  /* two rows: the modes and the wait, then the tools */
+  body{--barH:calc(66px + env(safe-area-inset-bottom))}
+  #bar{flex-wrap:wrap;align-content:center;gap:0 10px;padding-bottom:env(safe-area-inset-bottom)}
+  #bar>*{opacity:1}
+  #bar>button,#modes,#wait{min-height:30px}
+  #wait{display:inline-flex;align-items:center}
+  .grow{flex:0 0 100%;height:0}
+  #finishDraft:has(+ #finishAdd:not([hidden])){display:none}
+  #sync:empty{display:none}
+  #modes button{padding:6px 5px}
+  #modes i{margin:0 2px}
+  .box input,.box select,.note textarea{font-size:16px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="shelf" hidden>
+  <header><h1>LONGHAND</h1><button id="shelfSettings" class="quiet">Settings</button></header>
+  <div id="books"></div>
+</div>
+
+<div id="editor" hidden>
+  <div id="navEdge"></div>
+  <nav id="nav" aria-label="Chapters">
+    <div class="navHead">Chapters</div>
+    <div id="navList"></div>
+    <button id="navAdd" class="quiet">+ Chapter</button>
+  </nav>
+  <aside id="old" aria-label="Earlier draft" hidden><div class="oldHead"><select id="oldPick" aria-label="Which draft"></select><button id="oldClose" title="Hide">&times;</button></div><div id="oldText"></div></aside>
+  <main id="scroll"><div id="paper"></div></main>
+  <footer id="bar">
+    <button id="toShelf" title="Back to your books">&#8676; <span class="wide">Shelf</span></button>
+    <button id="navBtn" title="Chapters">&#9776;</button>
+    <div id="modes" role="group" aria-label="Mode for this chapter"></div>
+    <span id="wait"></span>
+    <span class="grow"></span>
+    <span id="allow"></span>
+    <button id="finishDraft" hidden><span class="wide">Finish draft</span><span class="slim">Finish</span></button>
+    <button id="finishAdd" hidden>Finish addition</button>
+    <span id="count"></span>
+    <span id="sync"></span>
+    <button id="oldBtn" title="Show or hide this chapter's earlier drafts" hidden><span class="wide">Earlier drafts</span><span class="slim">Drafts</span></button>
+    <button id="noteBtn" hidden title="Add a note to the selected words, or where the cursor is">+ Note</button>
+    <button id="padBtn" title="Scratch pad (Ctrl + .)"><span class="wide">Scratch pad</span><span class="slim">Pad</span></button>
+    <button id="saveBtn" title="Save now (Ctrl + S). It saves by itself, too."><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="ripple" cx="8" cy="8" r="6"/><circle class="track" cx="8" cy="8" r="6"/><circle class="disc" cx="8" cy="8" r="6"/><circle class="sweep" cx="8" cy="8" r="6" pathLength="1"/></svg><span id="saveWord" role="status">Save</span></button>
+    <button id="setBtn" title="Settings">&#9881;</button>
+  </footer>
+</div>
+
+<div id="menu" class="pop" hidden></div>
+<div id="dialog" class="shade" hidden><div class="box" role="dialog" aria-modal="true"></div></div>
+<div id="hint" role="status" aria-live="polite" hidden></div>
+
+<script>// The rules of the app, and nothing else (no screen code), so they can be tested on their own: see tests/test_rules.js.
+//
+// A chapter:
+//   text     the words, paragraphs separated by \n         marks   [[start, end, 'i' | 'b']]
+//   mode     'draft' | 'review' | 'edit' | 'add'           pending null | {to, asked, ready, kind}: a switch being waited for
+//                                                          (kind: '' | 'save': this draft is finished | 'redraft')
+//   drafts   the earlier drafts, never changed again: [{text, marks, notes, at}]. The one being worked on comes after them.
+//   redraft  (draft) this one was started on a blank page, with the draft before it alongside
+//   freeze   (draft) everything before this place is frozen; it only ever moves forward
+//   fresh    [[start, end]]: words typed while editing, counted against the 40-in-80 allowance
+//   blocks   additions: [{id, s, e, freeze, open, ready}]. open: still being written. Then locked until 'ready'.
+//   notes    [{id, s, e, text, color, stage, session, x, dy}]
+// Times are ordinary clock times (ms) kept in the chapter itself, so a wait carries on while the app is closed.
+(function (root) {
+  'use strict';
+  const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+  const LIVE = 50;                    // words that stay open behind you in a draft (and in an addition)
+  const NEW_MAX = 40, NEW_SPAN = 80;  // editing: at most this many new words in any stretch this long
+  const NOTE = {draft: {words: 6, max: 4}, review: {words: 15, max: 8}}, NOTE_SPAN = 200;
+  const ORDER = ['review', 'edit', 'add'], MODES = ['draft', ...ORDER], COLORS = ['blue', 'red', 'green'];
+  const NAMES = {draft: 'Draft', review: 'Review', edit: 'Edit', add: 'Add'};
+
+  /* ---------- words ---------- */
+  function words(text, from = 0, to = text.length) {   // [[start, end]]; a lone dash or full stop isn't a word
+    const out = [], re = /[^\s—–]+/g; let m;
+    const part = text.slice(from, to);
+    while ((m = re.exec(part))) if (/[\p{L}\p{N}]/u.test(m[0])) out.push([from + m.index, from + m.index + m[0].length]);
+    return out;
+  }
+  const count = (text, from, to) => words(text, from, to).length;
+  function liveStart(text, from = 0, to = text.length) {   // where the last 50 words begin
+    const w = words(text, from, to);
+    return w.length <= LIVE ? from : w[w.length - LIVE][0];
+  }
+
+  /* ---------- places in the text, carried along as it changes ---------- */
+  // op: at `at`, `del` characters come out and the string `ins` goes in.
+  const splice = (text, op) => text.slice(0, op.at) + op.ins + text.slice(op.at + op.del);
+  function mapRange([s, e], op, grow) {   // grow: text put in at either edge joins the range
+    const end = op.at + op.del, d = op.ins.length - op.del;
+    const inside = s < op.at && e > end || grow && s <= op.at && e >= end;
+    if (inside) return [s, e + d];
+    if (e <= op.at) return [s, e];
+    if (s >= end) return [s + d, e + d];
+    if (s >= op.at && e <= end) return [op.at, op.at];               // all of it went
+    return s < op.at ? [s, op.at] : [op.at + op.ins.length, e + d];  // one end went
+  }
+  function mergeRanges(list) {
+    const out = [];
+    for (const [s, e] of list.filter(r => r[1] > r[0]).sort((a, b) => a[0] - b[0])) {
+      const last = out[out.length - 1];
+      if (last && s <= last[1]) last[1] = Math.max(last[1], e); else out.push([s, e]);
+    }
+    return out;
+  }
+  function mapMarks(marks, op) {
+    const out = [];
+    for (const type of ['b', 'i']) {
+      const rs = marks.filter(m => m[2] === type).map(m => mapRange(m, op, m[0] < op.at || op.del > 0 && m[0] <= op.at && m[1] >= op.at + op.del));
+      for (const r of mergeRanges(rs)) out.push([r[0], r[1], type]);
+    }
+    return out;
+  }
+
+  /* ---------- switching mode, and the waits ---------- */
+  function delay(from, to) {
+    if (from === to) return 0;
+    if (from === 'draft' || to === 'draft') return DAY;
+    if (to === 'review') return HOUR;
+    if (from === 'add') return 5 * MIN;                                // add -> edit
+    return 5 * MIN * (ORDER.indexOf(to) - ORDER.indexOf(from));        // forward: 5 minutes a step
+  }
+  // From a draft, the editor always opens in Review.
+  const target = (ch, to) => ch.mode === 'draft' && to !== 'draft' ? 'review' : to;
+  function request(ch, to, now) {
+    to = target(ch, to);
+    if (!MODES.includes(to) || to === ch.mode) return false;
+    ch.pending = {to, asked: now, ready: now + delay(ch.mode, to), kind: ''};
+    return true;
+  }
+  // Drafts are numbered. The first is what comes out of Draft; the editor then works on the second. Finishing that one
+  // closes it, and a day later the editor opens on the third, with its allowance of new words starting again.
+  const draftNo = ch => ch.drafts.length + 1;
+  const finished = ch => !!ch.pending && ch.pending.kind === 'save';
+  const waiting = ch => !!ch.pending;   // (during any wait the chapter is shut: not to be read, noted on or changed)
+  function finishDraft(ch, now) {
+    if (ch.mode === 'draft' || finished(ch)) return false;
+    finishAddition(ch, now);
+    ch.pending = {to: 'review', asked: now, ready: now + DAY, kind: 'save'};
+    return true;
+  }
+  function askRedraft(ch, now) {   // the whole chapter again from a blank page, with this draft to look at
+    if (ch.mode === 'draft') return false;
+    ch.pending = {to: 'draft', asked: now, ready: now + DAY, kind: 'redraft'};
+    return true;
+  }
+  const putBy = (ch, at) => { ch.drafts = [...ch.drafts, {text: ch.text, marks: ch.marks.map(m => [...m]), notes: ch.notes.map(n => ({...n})), at}]; };
+  const cancel = ch => { ch.pending = null; };
+  const openBlock = ch => ch.blocks.find(b => b.open) || null;
+  function finishAddition(ch, now) {   // the addition being written is done: it's locked for a day, like a new draft
+    const b = openBlock(ch);
+    if (!b) return false;
+    b.open = false; b.ready = now + DAY; b.freeze = b.e;
+    return true;
+  }
+  // Bring a chapter up to date with the clock. Depends only on the times written in it, so the laptop and the phone
+  // always come to the same answer. Gives true if anything changed.
+  function settle(ch, now) {
+    let changed = false;
+    if (ch.pending && now >= ch.pending.ready) {
+      const {to, ready, kind} = ch.pending, from = ch.mode;
+      if (from === 'add') finishAddition(ch, ready);
+      if (from === 'draft' || kind) { putBy(ch, ready); ch.fresh = []; ch.freeze = 0; ch.redraft = false; }
+      if (kind === 'redraft') { ch.text = ''; ch.marks = []; ch.notes = []; ch.blocks = []; ch.redraft = true; }
+      if (to === 'draft') { ch.fresh = []; ch.freeze = liveStart(ch.text); }
+      ch.mode = to; ch.pending = null; changed = true;
+    }
+    const keep = ch.blocks.filter(b => b.open || now < b.ready);
+    if (keep.length !== ch.blocks.length) { ch.blocks = keep; changed = true; }
+    return changed;
+  }
+
+  /* ---------- changing the text ---------- */
+  const WHY = {
+    frozen: 'Frozen: only the last 50 words can be changed.',
+    review: 'Review is for reading and noting. The text can’t be changed here.',
+    waiting: 'This chapter is locked until its wait is up.',
+    locked: 'This addition is locked until its day is up.',
+    edge: 'That reaches across the edge of your addition.',
+    budget: 'That’s over 40 new words in 80. Longer passages belong in Add.',
+    one: 'One addition at a time. Finish the one you’re writing first.',
+  };
+  const no = why => ({ok: false, why, msg: WHY[why]});
+
+  // How many of the words around [from, to] are new: the most in any 80-word stretch that takes in a new word there.
+  // Additions are left out altogether: they have their own rules.
+  function newIn(text, fresh, blocks, from, to) {
+    const ws = words(text).filter(w => !blocks.some(b => w[0] < b.e && w[1] > b.s));
+    let f = 0;
+    const isNew = ws.map(([s, e]) => {
+      while (f < fresh.length && fresh[f][1] <= s) f++;
+      return f < fresh.length && fresh[f][0] < e ? 1 : 0;
+    });
+    let first = -1, last = -1;
+    ws.forEach(([s, e], i) => { if (s < to && e > from || from === to && s <= from && e >= from) { if (first < 0) first = i; last = i; } });
+    if (first < 0) return 0;
+    let most = 0, sum = 0;
+    const lo = Math.max(0, first - NEW_SPAN + 1), hi = Math.min(ws.length - 1, last + NEW_SPAN - 1);
+    for (let i = lo; i <= hi; i++) {
+      sum += isNew[i];
+      if (i - lo >= NEW_SPAN) sum -= isNew[i - NEW_SPAN];
+      if (i >= first && i - NEW_SPAN + 1 <= last) most = Math.max(most, sum);
+    }
+    return most;
+  }
+
+  // What the text and its bookkeeping would be after op, or why it isn't allowed. Changes nothing.
+  function attempt(ch, op) {
+    const end = op.at + op.del, text = splice(ch.text, op);
+    if (waiting(ch)) return no('waiting');
+    if (ch.mode === 'review') return no('review');
+    const moveBlocks = grown => ch.blocks.map(b => {
+      const [s, e] = mapRange([b.s, b.e], op, b === grown), fz = b.freeze + (op.at < b.freeze ? op.ins.length - op.del : 0);
+      return {...b, s, e, freeze: Math.min(Math.max(fz, s), e)};
+    }).filter(b => b.e > b.s);
+
+    if (ch.mode === 'draft') {
+      if (op.at < ch.freeze) return no('frozen');
+      return {ok: true, kind: 'draft', text, freeze: Math.max(ch.freeze, liveStart(text)), fresh: [], blocks: moveBlocks(null)};
+    }
+
+    // edit and add
+    for (const b of ch.blocks) if (!b.open && op.at < b.e && end > b.s && !(op.del === 0 && op.at <= b.s)) return no('locked');
+    const open = ch.mode === 'add' ? openBlock(ch) : null;
+    if (open && end >= open.s && op.at <= open.e) {
+      const before = op.del === 0 && op.at === open.s && open.freeze > open.s;   // (just in front of it: an ordinary edit)
+      const after = op.del > 0 && op.at === open.e, ahead = op.del > 0 && end === open.s;
+      if (!before && !after && !ahead) {
+        if (op.at < open.s || end > open.e) return no('edge');
+        if (op.at < open.freeze) return no('frozen');
+        const blocks = moveBlocks(open), b = blocks.find(x => x.id === open.id);
+        if (b) b.freeze = Math.max(b.freeze, liveStart(text, b.s, b.e));
+        return {ok: true, kind: 'addition', text, freeze: 0, fresh: mergeRanges(ch.fresh.map(r => mapRange(r, op))), blocks};
+      }
+    }
+    const blocks = moveBlocks(null), put = [op.at, op.at + op.ins.length];
+    const fresh = mergeRanges([...ch.fresh.map(r => mapRange(r, op)), put]);
+    if (!/[\p{L}\p{N}]/u.test(op.ins) || newIn(text, fresh, blocks, ...put) <= NEW_MAX) return {ok: true, kind: 'edit', text, freeze: 0, fresh, blocks};
+    if (ch.mode === 'edit') return no('budget');
+    if (open) return no('one');
+    // Too much new text to be an edit, so what's being typed becomes an addition: the unbroken run of new words here.
+    let [s, e] = fresh.find(r => r[0] <= put[0] && r[1] >= put[1]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const r of fresh) {
+        if (r[1] <= s && !text.slice(r[1], s).trim() && r[0] < s) { s = r[0]; grew = true; }
+        if (r[0] >= e && !text.slice(e, r[0]).trim() && r[1] > e) { e = r[1]; grew = true; }
+      }
+      if (blocks.some(b => b.s < e && b.e > s)) return no('locked');
+    }
+    blocks.push({id: 'a' + s + '-' + e + '-' + text.length, s, e, freeze: liveStart(text, s, e), open: true, ready: 0});
+    return {ok: true, kind: 'addition', started: true, text, freeze: 0, fresh: fresh.filter(r => r[1] <= s || r[0] >= e), blocks};
+  }
+  const check = attempt;
+
+  function apply(ch, op) {   // do it, if it's allowed. undo: what's needed to take it back
+    const r = attempt(ch, op);
+    if (!r.ok) return r;
+    r.undo = {op: {at: op.at, del: op.ins.length, ins: ch.text.slice(op.at, op.at + op.del)}, fresh: ch.fresh, blocks: ch.blocks, marks: ch.marks};
+    ch.notes = ch.notes.map(n => { const [s, e] = mapRange([n.s, n.e], op); return {...n, s, e}; });
+    ch.marks = mapMarks(ch.marks, op);
+    ch.text = r.text; ch.freeze = r.freeze; ch.fresh = r.fresh; ch.blocks = r.blocks;
+    return r;
+  }
+
+  // Taking a change back: never past the freeze line, and never un-freezing anything.
+  function undo(ch, u) {
+    const op = u.op, end = op.at + op.del;
+    if (waiting(ch)) return no('waiting');
+    if (ch.mode === 'review') return no('review');
+    if (ch.mode === 'draft' && op.at < ch.freeze) return no('frozen');
+    for (const b of ch.blocks) if (op.at < b.e && end > b.s || op.at > b.s && op.at < b.e) {
+      if (!b.open) return no('locked');
+      if (op.at < b.freeze) return no('frozen');
+    }
+    const redo = {at: op.at, del: op.ins.length, ins: ch.text.slice(op.at, end)};
+    const text = splice(ch.text, op), old = new Map(ch.blocks.map(b => [b.id, b]));
+    ch.notes = ch.notes.map(n => { const [s, e] = mapRange([n.s, n.e], op); return {...n, s, e}; });
+    ch.blocks = u.blocks.map(b => {
+      const now = old.get(b.id); if (!now) return b;
+      const moved = now.freeze + (op.at < now.freeze ? op.ins.length - op.del : 0);
+      return {...b, freeze: Math.min(b.e, Math.max(b.freeze, moved))};
+    });
+    ch.text = text; ch.fresh = u.fresh; ch.marks = u.marks;
+    if (ch.mode === 'draft') ch.freeze = Math.max(ch.freeze, liveStart(text));
+    return {ok: true, redo, text};
+  }
+
+  // Can this stretch's look (bold, italic) be changed? Adds no words, so only the locks matter.
+  function canFormat(ch, s, e) {
+    if (waiting(ch)) return no('waiting');
+    if (ch.mode === 'review') return no('review');
+    if (ch.mode === 'draft') return s < ch.freeze ? no('frozen') : {ok: true};
+    for (const b of ch.blocks) if (s < b.e && e > b.s) {
+      if (!b.open) return no('locked');
+      if (s < b.freeze) return no('frozen');
+    }
+    return {ok: true};
+  }
+  function format(ch, s, e, type) {   // turn it on, or off if it's all on already
+    const r = canFormat(ch, s, e);
+    if (!r.ok) return r;
+    const same = ch.marks.filter(m => m[2] === type), rest = ch.marks.filter(m => m[2] !== type);
+    const on = same.some(m => m[0] <= s && m[1] >= e);
+    const next = on ? same.flatMap(m => m[1] <= s || m[0] >= e ? [m] : [[m[0], s], [e, m[1]]]) : [...same, [s, e]];
+    ch.marks = [...rest, ...mergeRanges(next.map(m => [m[0], m[1]])).map(m => [...m, type])];
+    return {ok: true};
+  }
+
+  /* ---------- notes ---------- */
+  // Which limits a note made here would come under ('draft', 'review' or 'edit': none), or why there can't be one.
+  function noteStage(ch, s, e) {
+    if (waiting(ch)) return no('waiting');
+    if (ch.mode === 'draft') return {ok: true, stage: 'draft'};   // (frozen or not)
+    const b = ch.blocks.find(b => s < b.e && e > b.s || s === e && s > b.s && s < b.e);
+    if (b && !b.open) return {ok: false, msg: 'This addition is locked: it can be read, but not noted on, until its day is up.'};
+    if (b) return {ok: true, stage: 'draft'};   // (an addition is a small draft)
+    return {ok: true, stage: ch.mode === 'review' ? 'review' : 'edit'};
+  }
+  const noteWords = t => count(String(t || ''));
+  function noteRoom(ch, s, stage) {   // would one more here make too many in some 200 words?
+    const lim = NOTE[stage]; if (!lim) return true;
+    const at = ch.notes.filter(n => n.stage === stage).map(n => count(ch.text, 0, n.s)), here = count(ch.text, 0, s);
+    const all = [...at, here].sort((a, b) => a - b);
+    for (let i = 0; i + lim.max < all.length; i++) if (all[i] <= here && all[i + lim.max] >= here && all[i + lim.max] - all[i] < NOTE_SPAN) return false;
+    return true;
+  }
+  function addNote(ch, n, session) {
+    const where = noteStage(ch, n.s, n.e);
+    if (!where.ok) return where;
+    const lim = NOTE[where.stage];
+    if (lim && noteWords(n.text) > lim.words) return {ok: false, msg: `Notes here are ${lim.words} words at most.`};
+    if (!noteRoom(ch, n.s, where.stage)) return {ok: false, msg: `That’s the limit here: ${lim.max} notes in 200 words.`};
+    const note = {id: n.id, s: n.s, e: n.e, text: n.text || '', color: COLORS.includes(n.color) ? n.color : 'blue', stage: where.stage, session, x: n.x || 0, dy: n.dy || 0};
+    ch.notes.push(note);
+    return {ok: true, note};
+  }
+  // A draft starts each session with a clean pad: earlier notes are kept, but only the editor shows them.
+  const visibleNotes = (ch, session) => waiting(ch) ? [] : ch.mode === 'draft' ? ch.notes.filter(n => n.stage === 'draft' && n.session === session) : ch.notes;
+  function canChangeNote(ch, n, session) {
+    if (waiting(ch)) return false;
+    if (ch.mode === 'draft') return n.stage === 'draft' && n.session === session;
+    if (ch.blocks.some(b => !b.open && n.s < b.e && n.e > b.s)) return false;
+    return ch.mode === 'review' ? n.stage === 'review' : true;
+  }
+  // The most words this note may hold just now (no limit once you're editing, except on an addition's own notes).
+  function noteLimit(ch, n) {
+    if (ch.mode === 'draft' || ch.mode === 'review') return (NOTE[n.stage] || {words: Infinity}).words;
+    return ch.blocks.some(b => n.s < b.e && n.e > b.s) ? NOTE.draft.words : Infinity;
+  }
+  function clipWords(text, max) {
+    if (max === Infinity) return text;
+    const w = words(text);
+    return w.length <= max ? text : text.slice(0, w[max][0]);   // (the space stays, so what's typed next isn't joined on)
+  }
+
+  /* ---------- books: new ones, checking ones that come from elsewhere, and merging two sides' changes ---------- */
+  const newId = p => p + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  const newChapter = (title = '') => ({id: newId('c'), title, text: '', marks: [], mode: 'draft', pending: null, freeze: 0, fresh: [], blocks: [], notes: [], redraft: false, drafts: []});
+  const newBook = title => ({app: 'longhand', v: 1, id: newId('b'), title: title || 'Untitled', author: '', chapters: [newChapter()]});
+  const str = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
+  const id = (v, p) => typeof v === 'string' && /^[\w-]{1,60}$/.test(v) ? v : newId(p);
+  function cleanChapter(c) {   // only what a chapter should have, every place inside the text, nothing else let through
+    c = c && typeof c === 'object' ? c : {};
+    const words = o => String(o && typeof o.text === 'string' ? o.text : '').slice(0, 5e6).replace(/\r\n?/g, '\n');
+    const text = words(c); let L = text.length; const arr = v => Array.isArray(v) ? v : [];
+    const num = (v, lo, hi, d) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d, at = v => Math.round(num(v, 0, L, 0));
+    const range = r => { const a = at(r[0]), b = at(r[1]); return [Math.min(a, b), Math.max(a, b)]; };
+    const out = {...newChapter(), id: id(c.id, 'c'), title: str(c.title, 300), text};
+    out.mode = MODES.includes(c.mode) ? c.mode : 'draft';
+    out.freeze = at(c.freeze);
+    const marks = o => arr(o.marks).filter(m => Array.isArray(m) && (m[2] === 'i' || m[2] === 'b')).map(m => [...range(m), m[2]]).filter(m => m[1] > m[0]); out.marks = marks(c);
+    out.fresh = mergeRanges(arr(c.fresh).filter(Array.isArray).map(range));
+    out.blocks = arr(c.blocks).filter(b => b && typeof b === 'object').map(b => { const [s, e] = range([b.s, b.e]);
+      return {id: id(b.id, 'a'), s, e, freeze: Math.min(e, Math.max(s, at(b.freeze))), open: b.open === true, ready: num(b.ready, 0, 1e14, 0)}; }).filter(b => b.e > b.s);
+    const notes = o => arr(o.notes).filter(n => n && typeof n === 'object').map(n => { const [s, e] = range([n.s, n.e]);
+      return {id: id(n.id, 'n'), s, e, text: str(n.text, 5000), color: COLORS.includes(n.color) ? n.color : 'blue', stage: ['draft', 'review', 'edit'].includes(n.stage) ? n.stage : 'edit',
+        session: str(n.session, 60), x: num(n.x, 0, 1, 0), dy: num(n.dy, -400, 400, 0)}; });
+    out.notes = notes(c); out.redraft = out.mode === 'draft' && c.redraft === true;
+    const p = c.pending;
+    if (p && MODES.includes(p.to) && Number.isFinite(p.ready)) {
+      const kind = out.mode !== 'draft' && (p.kind === 'save' && p.to === 'review' || p.kind === 'redraft' && p.to === 'draft') ? p.kind : '';
+      if (kind || p.to !== out.mode) out.pending = {to: p.to, asked: num(p.asked, 0, 1e14, 0), ready: p.ready, kind};
+    }
+    out.drafts = arr(c.drafts).filter(d => d && typeof d === 'object').map(d => { const text = words(d); L = text.length; return {text, marks: marks(d), notes: notes(d), at: num(d.at, 0, 1e14, 0)}; });
+    return out;
+  }
+  function cleanBook(b) {
+    if (!b || typeof b !== 'object' || b.app !== 'longhand' || !Array.isArray(b.chapters)) return null;
+    const chapters = b.chapters.map(cleanChapter), seen = new Set();
+    for (const c of chapters) { while (seen.has(c.id)) c.id = newId('c'); seen.add(c.id); }
+    return {app: 'longhand', v: 1, id: id(b.id, 'b'), title: str(b.title, 300) || 'Untitled', author: str(b.author, 300), chapters: chapters.length ? chapters : [newChapter()]};
+  }
+
+  // Two copies of a book, each changed since both last had `base`. Chapter by chapter: the side that changed a chapter
+  // wins; if both changed its words, this side's is kept and the other's is put right after it as its own chapter.
+  // Nothing is ever dropped. from: what to call the other side.
+  function mergeBooks(base, mine, theirs, from) {
+    const J = JSON.stringify, by = b => new Map((b ? b.chapters : []).map(c => [c.id, c]));
+    const B = by(base), M = by(mine), T = by(theirs), copies = [];
+    const pick = (b, m, t) => J(m) === J(b) ? t : m;
+    const one = cid => {
+      const b = B.get(cid), m = M.get(cid), t = T.get(cid);
+      if (!m || !t) {   // gone (or not there yet) on one side: it goes only if the other side hadn't touched it
+        const c = m || t;
+        return b && J(b) === J(c) ? [] : [c];
+      }
+      if (J(m) === J(t) || b && J(t) === J(b)) return [m];
+      if (b && J(m) === J(b)) return [t];
+      const bare = c => J({...c, notes: 0, title: 0});
+      if (bare(m) === bare(t)) {   // same words and mode: only the notes or title differ
+        const bn = new Map((b ? b.notes : []).map(n => [n.id, n])), tn = new Map(t.notes.map(n => [n.id, n])), notes = [];
+        for (const n of m.notes) {
+          const o = tn.get(n.id), was = bn.get(n.id); tn.delete(n.id);
+          if (o) notes.push(was ? pick(was, n, o) : n); else if (!was || J(was) !== J(n)) notes.push(n);
+        }
+        for (const n of tn.values()) if (!bn.has(n.id) || J(bn.get(n.id)) !== J(n)) notes.push(n);
+        return [{...m, title: b ? pick(b.title, m.title, t.title) : m.title, notes}];
+      }
+      const copy = {...t, id: newId('c'), title: (t.title || 'Chapter') + ` (${from} version)`};
+      copies.push(copy.title);
+      return [m, copy];
+    };
+    const ids = c => c.chapters.map(x => x.id);
+    let order = ids(mine), other = ids(theirs);
+    if (base && J(order) === J(ids(base))) [order, other] = [other, order];
+    order = [...order];
+    other.forEach((cid, i) => { if (!order.includes(cid)) order.splice(i ? order.indexOf(other[i - 1]) + 1 : 0, 0, cid); });
+    const chapters = order.flatMap(one);
+    const f = k => base ? pick(base[k], mine[k], theirs[k]) : mine[k];
+    return {book: {...mine, title: f('title'), author: f('author'), chapters: chapters.length ? chapters : [newChapter()]}, copies};
+  }
+
+  const api = {MIN, HOUR, DAY, LIVE, NEW_MAX, NEW_SPAN, NOTE, MODES, COLORS, NAMES, WHY, words, count, liveStart, splice, mapRange, mapMarks,
+    delay, target, request, cancel, draftNo, waiting, finishDraft, askRedraft, openBlock, finishAddition, settle, newIn, check, apply, undo, canFormat, format,
+    noteStage, noteWords, addNote, visibleNotes, canChangeNote, noteLimit, clipWords, newId, newChapter, newBook, cleanBook, mergeBooks};
+  if (typeof module !== 'undefined') module.exports = api; else root.R = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>// The phone's half: the same app (app.js), with its books kept in your private GitHub repo. The phone never talks to
+// your computer. The GitHub key can only reach that one repo, and is kept here locked with your passcode (AES, from the
+// passcode by PBKDF2). Words GitHub hasn't got yet are also kept on the phone, encrypted, so losing signal loses nothing.
+(() => {
+  'use strict';
+  const API = 'https://api.github.com', ROUNDS = 600000, CFG = 'longhand.cfg', UI = 'longhand.ui', UNSENT = 'longhand.unsent.', EXT = '.book.json';
+  let token = '', cfg = null, cur = null, open = '', pushT = 0, pushing = null, pollT = 0;
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const b64 = a => { let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
+  const unb64 = s => Uint8Array.from(atob(String(s).replace(/\s/g, '')), c => c.charCodeAt(0));
+  const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const put = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+  /* ---------- locking things up ---------- */
+  const seal = async (key, text) => { const iv = crypto.getRandomValues(new Uint8Array(12)); return {iv: b64(iv), data: b64(new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, enc.encode(text))))}; };
+  const unseal = async (key, box) => dec.decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64(box.iv)}, key, unb64(box.data)));
+  async function passKey(pass, salt) {
+    const base = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({name: 'PBKDF2', salt, iterations: ROUNDS, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+  }
+  // Two keys made by this browser and kept in its own storage, which can be used but never read out or copied off the
+  // phone: 'device' remembers this phone (no passcode each time), 'unsent' locks words still waiting to be sent.
+  const idb = (mode, fn) => new Promise((res, rej) => {
+    const r = indexedDB.open('longhand', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onerror = () => rej(r.error);
+    r.onsuccess = () => { const db = r.result, tx = db.transaction('k', mode), q = fn(tx.objectStore('k')); tx.oncomplete = () => { res(q && q.result); db.close(); }; tx.onerror = () => { rej(tx.error); db.close(); }; };
+  });
+  async function ownKey(name, make) {
+    let k = await idb('readonly', s => s.get(name));
+    if (!k && make) { k = await crypto.subtle.generateKey({name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']); await idb('readwrite', s => s.put(k, name)); }
+    return k;
+  }
+
+  /* ---------- GitHub ---------- */
+  const path = p => p.split('/').map(encodeURIComponent).join('/');
+  async function gh(p, body, method) {
+    let r;
+    try {
+      r = await fetch(`${API}/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}${p}`, {method: method || 'GET', body: body && JSON.stringify(body), cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
+        headers: {Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', Authorization: 'Bearer ' + token, ...(body ? {'Content-Type': 'application/json'} : {})}});
+    } catch (e) { throw new Error('no connection'); }
+    if (r.status === 401) throw new Error('GitHub refused the key. It may have expired: make a new one and set this phone up again');
+    return r;
+  }
+  const good = r => { if (!r.ok) throw new Error('GitHub said ' + r.status); return r.json(); };
+  async function checkRepo() {
+    const r = await gh(''); if (r.status === 404) throw new Error('No such repo, or the key can’t see it. Check the names, and that the key was given this repo.');
+    const j = await good(r);
+    if (!j.private) throw new Error('That repo is public. Your books must only go in a private one.');
+    if (j.permissions && !j.permissions.push) throw new Error('The key can read this repo but not write to it. Give it “Contents: Read and write”.');
+  }
+  async function tree() { const r = await gh('/git/trees/main?recursive=1'); return r.status === 404 || r.status === 409 ? [] : (await good(r)).tree || []; }
+  const blob = async sha => dec.decode(unb64((await good(await gh('/git/blobs/' + encodeURIComponent(sha)))).content));
+  async function latest(f) { const t = (await tree()).find(x => x.path === 'books/' + f); if (!t) throw new Error('it isn’t in the repo any more'); return t.sha; }
+  async function send(f, text, sha) {   // the new version's name, or null if someone else changed it first
+    const r = await gh('/contents/' + path('books/' + f), {message: 'Phone: ' + f.slice(0, -EXT.length), content: b64(enc.encode(text)), sha: sha || undefined, branch: 'main'}, 'PUT');
+    if (r.status === 409 || r.status === 422) return null;
+    return (await good(r)).content.sha;
+  }
+
+  /* ---------- the open book ---------- */
+  // cur: {file, sha, base: the text GitHub had at that sha, text: the newest here, sent: has GitHub got it?}
+  async function stash() {
+    const c = cur; if (!c) return;
+    if (c.sent) { localStorage.removeItem(UNSENT + c.file); return; }
+    try { const box = await seal(await ownKey('unsent', true), JSON.stringify({text: c.text, base: c.base, sha: c.sha})); if (!c.sent) put(UNSENT + c.file, box); } catch (e) { /* (no room: it's still on screen, and still being sent) */ }
+  }
+  const show = t => LH.sync(t);
+  function push() {
+    clearTimeout(pushT); if (pushing) return pushing;
+    const c = cur; if (!c || c.sent) return Promise.resolve();
+    show('Sending…');
+    pushing = (async () => {
+      try {
+        const text = c.text, sha = await send(c.file, text, c.sha);
+        if (sha) { c.sha = sha; c.base = text; if (c.text === text) c.sent = true; await stash(); show(c.sent ? 'Saved' : 'Sending…'); if (!c.sent) pushT = setTimeout(push, 3000); }
+        else if (await takeLatest(c)) pushT = setTimeout(push, 200); else pushT = setTimeout(push, 4000);
+      } catch (e) { show('Not sent yet'); if (!/connection/.test(e.message)) LH.hint('Not sent yet: ' + e.message + '.'); pushT = setTimeout(push, 20000); }
+      finally { pushing = null; }
+    })();
+    return pushing;
+  }
+  async function takeLatest(c) {   // the laptop's changes, merged into the book here. false: not just now
+    const sha = await latest(c.file); if (sha === c.sha) return true;
+    const theirs = await blob(sha);
+    if (open === c.file) { await LH.flush(); const merged = await LH.takeIn(c.file, c.base, theirs, 'laptop'); if (merged == null) return false; c.text = merged; }
+    else c.text = merge(c.base, c.text, theirs);
+    c.sha = sha; c.base = theirs; c.sent = c.text === theirs; await stash(); show(c.sent ? 'Saved' : 'Sending…');
+    if (!c.sent) { clearTimeout(pushT); pushT = setTimeout(push, 1500); }
+    return true;
+  }
+  const clean = t => { try { return R.cleanBook(JSON.parse(t)); } catch (e) { return null; } };
+  function merge(base, mine, theirs) { const M = clean(mine), T = clean(theirs); if (!T) return mine; return M ? JSON.stringify(R.mergeBooks(clean(base), M, T, 'laptop').book, null, 1) : theirs; }
+  async function poll() {
+    clearTimeout(pollT);
+    try { if (token && cur && open && !document.hidden && !pushing) { const c = cur; if (await takeLatest(c) && c.sent) show('Saved'); } } catch (e) { show(/connection/.test(e.message) ? 'No signal' : 'Not synced'); }
+    pollT = setTimeout(poll, 30000);
+  }
+
+  const store = {
+    phone: true,
+    async list() { return (await tree()).filter(t => t.type === 'blob' && /^books\/[^/]+$/.test(t.path) && t.path.endsWith(EXT)).map(t => ({file: t.path.slice(6), title: t.path.slice(6, -EXT.length), info: localStorage.getItem(UNSENT + t.path.slice(6)) ? 'words not sent yet' : ''})).sort((a, b) => a.title.localeCompare(b.title)); },
+    async read(f) {
+      if (cur && !cur.sent) await push();
+      const sha = await latest(f), text = await blob(sha); cur = {file: f, sha, base: text, text, sent: true};
+      const box = get(UNSENT + f);
+      if (box) {   // words from last time that never got there: put back in
+        try { const u = JSON.parse(await unseal(await ownKey('unsent', false), box)); cur.text = u.sha === sha ? u.text : merge(u.base, u.text, text); cur.sent = cur.text === text; if (!cur.sent) pushT = setTimeout(push, 1500); }
+        catch (e) { LH.hint('Some words waiting on this phone couldn’t be read.'); }
+      }
+      return cur.text;
+    },
+    async write(f, text) { if (!cur || cur.file !== f || cur.text === text) return; cur.text = text; cur.sent = false; await stash(); clearTimeout(pushT); pushT = setTimeout(push, 4000); show('Sending…'); },
+    async sendNow() { await push(); if (cur && !cur.sent) await push(); return !cur || cur.sent; },   // (twice: it may have been part-way through sending older words)
+    async create(title, text) {
+      const name = (title.replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 80) || 'Untitled'), have = new Set((await store.list()).map(b => b.file.toLowerCase()));
+      let f = name + EXT; for (let n = 2; have.has(f.toLowerCase()); n++) f = `${name} (${n})${EXT}`;
+      if (!await send(f, text)) throw new Error('GitHub has one by that name'); return f;
+    },
+    opened(f) { open = f; if (!f) push(); else show(cur && cur.sent ? 'Saved' : 'Sending…'); },
+    async getSettings() { return JSON.stringify({pad: false, ...get(UI)}); },
+    async putSettings(t) { localStorage.setItem(UI, t); },
+    about(p, close) {
+      p.textContent = `Books are in ${cfg.owner}/${cfg.repo} on GitHub. `;
+      const a = LH.el('button', 'quiet', 'Lock'), b = LH.el('button', 'quiet', 'Forget this phone'); a.style.marginRight = '8px';
+      const sent = async () => { await LH.flush(); await push(); return !cur || cur.sent; };
+      a.onclick = async () => { await sent(); delete cfg.dev; put(CFG, cfg); await idb('readwrite', s => s.delete('device')); location.reload(); };
+      b.onclick = async () => {
+        if (!await sent() || Object.keys(localStorage).some(k => k.startsWith(UNSENT))) { LH.hint('Some words here haven’t reached GitHub yet. Open that book with a connection first.', 6000); return; }
+        if (!confirm('Remove the key and settings from this phone? Your books on GitHub aren’t touched.')) return;
+        await idb('readwrite', s => s.clear()); localStorage.removeItem(CFG); localStorage.removeItem(UI); location.reload();
+      };
+      p.append(a, b);
+    },
+  };
+
+  /* ---------- setting up and unlocking ---------- */
+  let gate;
+  function screen(title, text, fields, button, go, extra) {
+    if (gate) gate.remove();
+    gate = LH.el('div', 'shade'); const box = LH.el('form', 'box'), err = LH.el('div', 'err'), row = LH.el('div', 'row'), b = LH.el('button', 'btn gold', button), v = {};
+    box.append(LH.el('h2', '', title), LH.el('p', '', text));
+    for (const [k, label, type] of fields) {
+      const l = LH.el('label'), i = LH.el('input'); i.type = type; i.autocapitalize = 'off'; i.spellcheck = false; i.setAttribute('autocorrect', 'off'); i.autocomplete = type === 'password' ? 'off' : 'on'; v[k] = i;
+      if (type === 'checkbox') { i.checked = true; l.append(i, LH.el('span', '', label)); } else { l.style.display = 'block'; l.append(label, i); } box.append(l);
+    }
+    if (extra) row.append(extra); row.append(b); box.append(err, row); gate.append(box); document.body.append(gate);
+    box.onsubmit = async e => { e.preventDefault(); b.disabled = true; b.textContent = 'One moment…'; err.textContent = ''; try { await go(v); gate.remove(); gate = null; } catch (x) { err.textContent = x.message; b.disabled = false; b.textContent = button; } };
+  }
+  async function remember() { try { cfg.dev = await seal(await ownKey('device', true), token); put(CFG, cfg); } catch (e) { /* (it'll ask for the passcode next time) */ } }
+  const setUp = () => screen('Set up this phone', 'Connect to the private GitHub repo that holds your books. The steps are in Phone\\SETUP.md on the laptop.',
+    [['owner', 'GitHub user name', 'text'], ['repo', 'Private repo name', 'text'], ['key', 'Key (starts github_pat_)', 'password'], ['pass', 'A passcode for this phone, 8 characters or more', 'password'], ['again', 'The passcode again', 'password'], ['rem', 'Remember this phone', 'checkbox']],
+    'Connect', async v => {
+      const owner = v.owner.value.trim(), repo = v.repo.value.trim(), key = v.key.value.trim();
+      if (![owner, repo].every(x => /^[\w.-]{1,100}$/.test(x))) throw new Error('Check the user and repo names.');
+      if (!/^github_pat_\w{20,}$/.test(key)) throw new Error('Use a fine-grained key limited to this one repo. They start github_pat_.');
+      if (v.pass.value.length < 8) throw new Error('The passcode needs 8 characters or more.');
+      if (v.pass.value !== v.again.value) throw new Error('The two passcodes are different.');
+      cfg = {owner, repo}; token = key;
+      await checkRepo();
+      const salt = crypto.getRandomValues(new Uint8Array(16)); cfg.salt = b64(salt); cfg.box = await seal(await passKey(v.pass.value, salt), key); put(CFG, cfg);
+      if (v.rem.checked) await remember(); await ready();
+    });
+  const askPass = () => screen('Longhand', cfg.owner + '/' + cfg.repo, [['pass', 'Passcode', 'password'], ['rem', 'Remember this phone', 'checkbox']], 'Unlock', async v => {
+    try { token = await unseal(await passKey(v.pass.value, unb64(cfg.salt)), cfg.box); } catch (e) { throw new Error('Wrong passcode.'); }
+    if (v.rem.checked) await remember(); await ready();
+  });
+  async function ready() {
+    await LH.start(store);
+    try { const t = (await tree()).find(x => x.path === 'settings.json'), a = t && JSON.parse(await blob(t.sha)).auto; if (Array.isArray(a)) LH.setAuto(a); } catch (e) { /* (the usual auto-notes, then) */ }
+    poll();
+  }
+  document.addEventListener('visibilitychange', () => { if (!token) return; if (document.hidden) LH.flush().then(push); else poll(); });
+  window.LH_PHONE = {async begin() {
+    cfg = get(CFG);
+    if (!cfg || !cfg.box) { setUp(); return; }
+    if (cfg.dev) try { token = await unseal(await ownKey('device', false), cfg.dev); } catch (e) { token = ''; }
+    if (token) ready(); else askPass();
+  }};
+})();
+</script>
+<script>// The app itself: shelf, pages, scratch pad. What may be changed, and when, is decided in rules.js; every change to the
+// words goes through R.apply. Where books are kept is the store's job: Longhand.pyw on the laptop, phone.js on the phone.
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id), now = () => Date.now();
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const session = R.newId('s');   // (one run of the app: a draft's pad starts clean each time)
+  const DEFAULTS = {theme: 'paper', page: 'paperback', pt: 11, zoom: 100, typewriter: true, pad: true, color: 'blue',
+    auto: [{text: 'cut', color: 'red'}, {text: 'confusing', color: 'blue'}, {text: 'more context', color: 'green'}]};
+  let store = null, settings = {...DEFAULTS}, book = null, file = '', views = [], active = null, lastSel = null, composing = false;
+
+  /* ---------- messages, menus, boxes ---------- */
+  let hintT = 0;
+  function hint(text, ms = 3200) { const h = $('hint'); h.textContent = text; h.hidden = false; clearTimeout(hintT); hintT = setTimeout(() => { h.hidden = true; }, ms); }
+  function closeMenu() { $('menu').hidden = true; }
+  function menu(x, y, items) {   // items: {label, color, run} | {text} | '-'
+    const m = $('menu'); m.replaceChildren();
+    for (const it of items) {
+      if (it === '-') { m.append(el('hr')); continue; }
+      if (it.text) { m.append(el('p', '', it.text)); continue; }
+      const b = el('button'); if (it.color) b.append(el('i', 'c-' + it.color)); b.append(it.label);
+      b.onpointerdown = e => e.preventDefault();   // (the words picked stay picked)
+      b.onclick = () => { closeMenu(); it.run(); }; m.append(b);
+    }
+    m.hidden = false;
+    m.style.left = Math.max(6, Math.min(x, innerWidth - m.offsetWidth - 6)) + 'px';
+    m.style.top = Math.max(6, Math.min(y, innerHeight - m.offsetHeight - 6)) + 'px';
+  }
+  function dialog(build) {   // build(box, close)
+    const d = $('dialog'), box = d.firstElementChild, close = () => { d.hidden = true; box.replaceChildren(); };
+    box.replaceChildren(); build(box, close); d.hidden = false;
+    d.onpointerdown = e => { if (e.target === d) close(); };
+    const f = box.querySelector('input:not([type=checkbox]), .gold'); if (f) f.focus();
+  }
+  const ask = (title, text, yes, danger) => new Promise(done => dialog((box, close) => {
+    const row = el('div', 'row'), a = el('button', 'btn', 'Cancel'), b = el('button', 'btn ' + (danger ? 'danger' : 'gold'), yes);
+    a.onclick = () => { close(); done(false); }; b.onclick = () => { close(); done(true); };
+    row.append(a, b); box.append(el('h2', '', title), el('p', '', text), row);
+  }));
+  const askText = (title, value, yes) => new Promise(done => dialog((box, close) => {
+    const i = el('input'), row = el('div', 'row'), a = el('button', 'btn', 'Cancel'), b = el('button', 'btn gold', yes); i.value = value;
+    a.onclick = () => { close(); done(null); }; b.onclick = () => { close(); done(i.value.trim()); };
+    i.onkeydown = e => { if (e.key === 'Enter') b.click(); };
+    row.append(a, b); box.append(el('h2', '', title), i, row);
+  }));
+  function span(ms) {   // how long is left, in words
+    const m = Math.ceil(ms / 60000);
+    if (ms < 60000) return Math.max(1, Math.ceil(ms / 1000)) + ' sec';
+    if (m < 60) return m + ' min';
+    return Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '');
+  }
+  const waitWords = ms => ms === R.DAY ? '1 day' : ms === R.HOUR ? '1 hour' : ms / R.MIN + ' minutes';
+
+  /* ---------- saving ---------- */
+  let saveT = 0, dirty = false, writing = Promise.resolve(true);
+  // The button's circle: open and 'Save' until it's saved, closed and 'Saved' after. bad: a save has failed.
+  let pressed = false, sayNow = [true, false];
+  function saveSays(saved, bad) {
+    sayNow = [saved, bad]; if (pressed) return;
+    const c = $('saveBtn').classList; if (!saved) c.remove('closing'); c.toggle('saved', !!saved); c.toggle('no', !!bad); $('saveWord').textContent = saved ? 'Saved' : 'Save';
+  }
+  async function saveNow() {   // pressed: the circle opens, and closes once the words are safe
+    if (!book || pressed) return;
+    const c = $('saveBtn').classList; saveSays(false); pressed = true; const slow = setTimeout(() => c.add('busy'), 150); let ok = false;
+    try { ok = await flush(); if (ok && store.sendNow && !await store.sendNow()) { ok = false; hint('Not sent yet. Your words are kept on this phone, and it will try again.'); } }   // (flush says for itself why it couldn't)
+    finally { clearTimeout(slow); c.remove('busy'); pressed = false; }
+    if (ok && !dirty) { void $('saveBtn').offsetWidth; c.add('closing'); saveSays(true); $('saveWord').textContent = 'Save'; setTimeout(() => { if (!pressed) saveSays(...sayNow); }, 380); }   // (the word changes as the circle fills) else saveSays(...sayNow);
+  }
+  function changed() { dirty = true; saveSays(false); clearTimeout(saveT); saveT = setTimeout(flush, 400); }
+  function flush() {
+    clearTimeout(saveT);
+    if (!dirty || !book) return writing;
+    dirty = false;
+    const f = file, text = JSON.stringify(book, null, 1);
+    writing = writing.then(() => store.write(f, text)).then(() => { if (!dirty && !store.phone) { saveSays(true); $('saveBtn').title = 'Save now (Ctrl + S). It saves by itself, too. Last saved at ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}); } return true; }, e => { dirty = true; saveSays(false, true); hint('Not saved yet: ' + (e && e.message || e) + '. Trying again.'); saveT = setTimeout(flush, 5000); return false; });
+    return writing;
+  }
+
+  /* ---------- a chapter's words on the page, and back ---------- */
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function paraHTML(text, start, marks) {
+    if (!text) return '<br>';
+    const end = start + text.length, here = marks.filter(m => m[0] < end && m[1] > start);
+    if (!here.length) return esc(text);
+    const cuts = [...new Set([start, end, ...here.flatMap(m => [Math.max(start, m[0]), Math.min(end, m[1])])])].sort((a, b) => a - b);
+    let out = '';
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const on = t => here.some(m => m[2] === t && m[0] <= cuts[i] && m[1] >= cuts[i + 1]);
+      let h = esc(text.slice(cuts[i] - start, cuts[i + 1] - start));
+      if (on('i')) h = `<i>${h}</i>`; if (on('b')) h = `<b>${h}</b>`; out += h;
+    }
+    return out;
+  }
+  function render(v) {   // only paragraphs that differ are redrawn
+    const body = v.body, want = []; let at = 0;
+    for (const p of v.ch.text.split('\n')) { want.push(paraHTML(p, at, v.ch.marks)); at += p.length + 1; }
+    for (const n of [...body.childNodes]) if (n.nodeName !== 'P') n.remove();
+    const have = [...body.children], same = (n, h) => n && !n.attributes.length && n.innerHTML === h;
+    let a = 0, z = 0;
+    while (a < want.length && a < have.length && same(have[a], want[a])) a++;
+    while (z < want.length - a && z < have.length - a && same(have[have.length - 1 - z], want[want.length - 1 - z])) z++;
+    for (let i = a; i < have.length - z; i++) have[i].remove();
+    const frag = document.createDocumentFragment();
+    for (let i = a; i < want.length - z; i++) { const p = el('p'); p.innerHTML = want[i]; frag.append(p); }
+    body.insertBefore(frag, z ? have[have.length - z] : null);
+  }
+  function read(v) {   // {text, marks, odd}. odd: the browser left something in there that isn't a plain paragraph
+    let text = '', odd = false; const runs = {b: [], i: []};
+    const put = (t, on) => { for (const k of ['b', 'i']) if (on[k] && t) { const l = runs[k][runs[k].length - 1], s = text.length;
+      if (l && (l[1] === s || l[1] === s - 1 && text[s - 1] === '\n')) l[1] = s + t.length; else runs[k].push([s, s + t.length]); } text += t; };
+    const walk = (n, on, last) => {
+      if (n.nodeType === 3) { put(n.data.replace(/[\u00a0\n]/g, ' '), on); return; }
+      if (n.nodeName === 'BR') { if (!last) { put('\n', {}); odd = true; } return; }
+      const nm = n.nodeName;
+      if (nm === 'B' || nm === 'STRONG') on = {...on, b: 1}; else if (nm === 'I' || nm === 'EM') on = {...on, i: 1}; else odd = true;
+      if (n.attributes && n.attributes.length) odd = true;
+      n.childNodes.forEach((c, i) => walk(c, on, last && i === n.childNodes.length - 1));
+    };
+    v.body.childNodes.forEach((p, i) => {
+      if (i) text += '\n';
+      if (p.nodeName !== 'P') { odd = true; walk(p, {}, true); return; }
+      if (!p.childNodes.length || p.attributes.length) odd = true;
+      p.childNodes.forEach((c, k) => walk(c, {}, k === p.childNodes.length - 1));
+    });
+    if (!v.body.childNodes.length) odd = true;
+    return {text, marks: ['b', 'i'].flatMap(k => runs[k].map(r => [...r, k])), odd};
+  }
+  // Places: a number of characters into the text <-> a spot in the page.
+  function offsetOf(v, node, off) {
+    const kids = v.body.childNodes; let at = 0;
+    if (node === v.body) { for (let i = 0; i < off; i++) at += kids[i].textContent.length + 1; return Math.min(at, v.ch.text.length); }
+    for (const p of kids) {
+      if (p === node || p.contains(node)) { const r = document.createRange(); r.setStart(p, 0); r.setEnd(node, off); return at + r.toString().length; }
+      at += p.textContent.length + 1;
+    }
+    return 0;
+  }
+  function spot(v, off) {
+    let left = off, last = null;
+    for (const p of v.body.children) {
+      const n = p.textContent.length; last = p;
+      if (left <= n) {
+        const w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT); let t, prev = null;
+        while ((t = w.nextNode())) { if (left <= t.length) return [t, left]; left -= t.length; prev = t; }
+        return prev ? [prev, prev.length] : [p, 0];
+      }
+      left -= n + 1;
+    }
+    return last ? [last, last.childNodes.length] : [v.body, 0];
+  }
+  function rangeOf(v, s, e) { const r = document.createRange(); r.setStart(...spot(v, s)); r.setEnd(...spot(v, e)); return r; }
+  function getSel(v) {
+    const s = getSelection(); if (!s.rangeCount) return null;
+    const r = s.getRangeAt(0);
+    return v.body.contains(r.startContainer) && v.body.contains(r.endContainer) ? {s: offsetOf(v, r.startContainer, r.startOffset), e: offsetOf(v, r.endContainer, r.endOffset)} : null;
+  }
+  function setSel(v, s, e = s) { v.body.focus({preventScroll: true}); const r = rangeOf(v, s, e), q = getSelection(); q.removeAllRanges(); q.addRange(r); lastSel = {v, s, e}; }
+  function rectAt(v, off, next) {   // where a character sits, measured from the top left of its sheet (next: on the line of the one after it)
+    const [n, o] = spot(v, off), r = document.createRange(); let b;
+    if (next && off < v.ch.text.length && v.ch.text[off] !== '\n') { r.setStart(...spot(v, off)); r.setEnd(...spot(v, off + 1)); b = [...r.getClientRects()].filter(q => q.width).pop(); }
+    if (!b && n.nodeType === 3) { r.setStart(n, o); r.collapse(true); b = r.getClientRects()[0]; if (!b && n.length) { r.setStart(n, Math.max(0, o - 1)); r.setEnd(n, Math.max(1, o)); b = r.getBoundingClientRect(); } }
+    if (!b) { const p = (n.nodeType === 3 ? n.parentElement : n).getBoundingClientRect(); b = {left: p.left, right: p.left, top: Math.max(p.top, p.bottom - geo.lh), bottom: p.bottom}; }   // (an empty line; the first has the heading's space above it)
+    const s = v.sheet.getBoundingClientRect();
+    return {x: b.left - s.left, top: b.top - s.top, bottom: b.bottom - s.top, y: b.top, yb: b.bottom};
+  }
+
+  /* ---------- changing the words ---------- */
+  const refuse = r => hint(r.msg || 'That can’t be changed.');
+  function remember(v, op, u) {   // typing is taken back a word at a time
+    const l = v.undo[v.undo.length - 1];
+    if (l && !op.del && !l.op.ins && l.op.at + l.op.del === op.at && op.ins.length < 3 && !(/\s$/.test(l.typed) && /\S/.test(op.ins)) && op.ins !== '\n') { l.op.del += op.ins.length; l.typed += op.ins; }
+    else { v.undo.push({...u, typed: op.del ? ' ' : op.ins}); if (v.undo.length > 400) v.undo.shift(); }
+    v.redo = [];
+  }
+  function told(v, r) { if (r.started) hint('This is now an addition: past 50 words it freezes, and when you finish it’s locked for a day.', 6000); after(v); }
+  function doOp(v, op) {   // a change made by the app (new paragraphs, pasting, undo...)
+    const r = R.apply(v.ch, op);
+    if (!r.ok) { refuse(r); return false; }
+    remember(v, op, r.undo); render(v); setSel(v, op.at + op.ins.length); told(v, r); return true;
+  }
+  function after(v) { changed(); decorate(v); keepCaret(v); }
+  function beforeInput(e, v) {
+    const t = e.inputType;
+    if (e.isComposing || t === 'insertCompositionText' || t === 'deleteCompositionText') return;   // (looked at once it's done)
+    if (t === 'historyUndo') { e.preventDefault(); undo(v); return; }
+    if (t === 'historyRedo') { e.preventDefault(); redo(v); return; }
+    if (t.startsWith('format')) { e.preventDefault(); if (t === 'formatBold') bold(v, 'b'); if (t === 'formatItalic') bold(v, 'i'); return; }
+    const g = e.getTargetRanges && e.getTargetRanges()[0], sel = getSel(v);
+    let s, d;
+    if (g && v.body.contains(g.startContainer) && v.body.contains(g.endContainer)) { s = offsetOf(v, g.startContainer, g.startOffset); d = offsetOf(v, g.endContainer, g.endOffset); }
+    else if (sel) { s = sel.s; d = sel.e; } else { e.preventDefault(); return; }
+    let ins = '', own = false;
+    if (t === 'insertParagraph' || t === 'insertLineBreak') ins = '\n';
+    else if (t.startsWith('insert')) {
+      ins = e.data != null ? e.data : e.dataTransfer ? e.dataTransfer.getData('text/plain') : '';
+      if (t !== 'insertText' && t !== 'insertReplacementText') { own = true; ins = ins.replace(/\r\n?/g, '\n').replace(/[\t\u00a0]/g, ' ').replace(/\n+$/, ''); }
+    }
+    if (own && v.ch.redraft) { e.preventDefault(); hint('A redraft is typed afresh, so pasting is off.'); return; }
+    const op = {at: s, del: d - s, ins};
+    if (!op.del && !ins) { e.preventDefault(); return; }
+    const r = R.check(v.ch, op);
+    if (!r.ok) { e.preventDefault(); refuse(r); return; }
+    if (own || ins.includes('\n') || v.ch.text.slice(s, d).includes('\n')) { e.preventDefault(); doOp(v, op); }
+  }
+  // The browser has changed the page (typing, autocorrect, dictation): work out what changed, and put it back if it
+  // wasn't allowed. This is the check nothing gets round.
+  function reconcile(v) {
+    const got = read(v), old = v.ch.text, L = got.text.length, sel = getSel(v);
+    if (got.text === old) {
+      if (JSON.stringify(got.marks) !== JSON.stringify(v.ch.marks)) render(v);
+      return;
+    }
+    const caret = sel ? Math.min(sel.e, L) : L, max = Math.min(old.length, L);
+    let z = 0; while (z < Math.min(L - caret, max) && old[old.length - 1 - z] === got.text[L - 1 - z]) z++;
+    let a = 0; while (a < max - z && old[a] === got.text[a]) a++;
+    if (old.length - z > a && L - z > a) while (z < max - a && old[old.length - 1 - z] === got.text[L - 1 - z]) z++;
+    const op = {at: a, del: old.length - z - a, ins: got.text.slice(a, L - z)}, r = R.apply(v.ch, op);
+    if (!r.ok) { render(v); setSel(v, Math.min(op.at + op.del, old.length)); refuse(r); decorate(v); return; }
+    remember(v, op, r.undo); v.ch.marks = got.marks;
+    if (got.odd) { render(v); setSel(v, caret); }
+    told(v, r);
+  }
+  function undo(v) {
+    const u = v.undo.pop(); if (!u) return;
+    const r = R.undo(v.ch, u); if (!r.ok) { v.undo.push(u); refuse(r); return; }
+    v.redo.push(r.redo); render(v); setSel(v, u.op.at + u.op.ins.length); after(v);
+  }
+  function redo(v) {
+    const op = v.redo.pop(); if (!op) return;
+    const rest = v.redo; if (doOp(v, op)) v.redo = rest;
+  }
+  function bold(v, type) {
+    const s = getSel(v); if (!s) return;
+    if (s.s === s.e) { if (R.canFormat(v.ch, s.s, s.s + 1).ok) document.execCommand(type === 'b' ? 'bold' : 'italic'); return; }
+    const r = R.format(v.ch, s.s, s.e, type); if (!r.ok) { refuse(r); return; }
+    render(v); setSel(v, s.s, s.e); after(v);
+  }
+
+  /* ---------- keeping the line you're writing at one height: 30% up from the bottom ---------- */
+  // Edge scrolls to the cursor by itself too, and gets it wrong on every page but a chapter's first. So for a moment after
+  // each key the place chosen here is held.
+  let held = null;
+  function holdOn() { const b = $('scroll'); if (held && performance.now() < held.until && Math.abs(b.scrollTop - held.top) > 1) b.scrollTop = held.top; }
+  function keepCaret(v) {
+    const s = getSel(v); if (!s) return;
+    const box = $('scroll'), b = box.getBoundingClientRect(), c = rectAt(v, s.e);
+    if (settings.typewriter) { const d = c.yb - (b.top + b.height * .7); if (Math.abs(d) > 2) box.scrollTop += d; }
+    else if (c.yb > b.bottom - 30) box.scrollTop += c.yb - b.bottom + 60; else if (c.y < b.top + 20) box.scrollTop += c.y - b.top - 60;
+    held = {top: box.scrollTop, until: performance.now() + 200};
+  }
+  // Real books' proportions, and type to match. INCH: how many dots an inch of the page takes up on screen at 100%.
+  const PAGES = {pocket: {name: 'Pocket', w: 111, h: 178}, paperback: {name: 'Standard paperback', w: 129, h: 198}, large: {name: 'Large paperback', w: 135, h: 216}, hardback: {name: 'Hardback', w: 156, h: 234}, a4: {name: 'A4', w: 210, h: 297}};
+  const CAN_PAGE = CSS.supports('column-wrap', 'wrap') && CSS.supports('column-height', '100px'), BETWEEN = 34, INCH = 144, geo = {lh: 31, paged: false, pageH: 0, headH: 0};
+  function pageShape(H) {
+    const st = document.documentElement.style, set = (k, n) => st.setProperty('--' + k, n + 'px'), paged = CAN_PAGE && !(store && store.phone) && innerWidth > 720, p = PAGES[settings.page];
+    // (on a phone, held closer, 11 pt is drawn at 18 dots; a page never gets wider than there's room for)
+    let inch = (paged ? INCH : 72 * 18 / 11) * settings.zoom / 100, most;
+    if (paged) { const room = $('scroll').clientWidth - 40 - (settings.pad ? 308 : 0); most = Math.max(320, room) * 25.4 / p.w; inch = Math.min(inch, most); geo.full = inch === most; } else geo.full = false;
+    const size = settings.pt / 72 * inch, lh = Math.round(size * (paged ? 1.4 : 1.6)); geo.paged = paged; geo.lh = lh;
+    document.body.classList.toggle('paged', paged); set('size', size.toFixed(2)); set('lh', lh); let first = 215;
+    if (paged) {
+      const w = Math.round(p.w / 25.4 * inch), h = Math.round(p.h / 25.4 * inch), top = Math.round(h * .068), text = Math.floor((h - top - h * .082) / lh) * lh;   // (margins as in a printed paperback: 13 to 17 mm)
+      geo.pageH = h; geo.top = top; set('pageW', w); set('pageH', h); set('top', top); set('foot', h - top - text); set('textH', text); set('side', Math.round(w * .103)); set('between', BETWEEN);
+      first = top + 7 * lh;
+    } else for (const k of ['pageW', 'pageH', 'side', 'top', 'foot']) st.removeProperty('--' + k);
+    st.setProperty('--above', Math.max(40, Math.round(H * .7 - first)) + 'px');
+  }
+  // The sheets of paper behind a chapter: as many as its words have run to. Page numbers go on through the book.
+  function leaves(v) {
+    if (geo.paged) { const h = Math.ceil((v.head.offsetHeight + geo.lh * 4) / geo.lh) * geo.lh + 'px'; if (v.headH !== h) { v.headH = h; v.sheet.style.setProperty('--headH', h); } }
+    const step = geo.pageH + BETWEEN, n = geo.paged && !R.waiting(v.ch) ? Math.max(1, Math.ceil((v.body.offsetHeight + geo.top - 2) / step)) : 1, had = v.leaf.length;
+    while (v.leaf.length > n) v.leaf.pop().remove();
+    while (v.leaf.length < n) { const d = el('div', 'leaf'), k = v.leaf.length; d.append(el('i')); d.style.backgroundPosition = `${(k * 397 + 60) % 640}px ${(k * 233 + 90) % 640}px`; v.leaf.push(d); v.under.append(d); }
+    if (n !== had || v.step !== step) { v.step = step; v.leaf.forEach((d, i) => { d.style.top = geo.paged ? i * step + 'px' : ''; }); numberPages(); }
+  }
+  // Bigger or smaller on screen only: the page keeps its shape and its words, and the Word copy isn't affected.
+  const ZOOMS = [50, 60, 70, 80, 90, 100, 110, 125, 140, 160, 180, 200];
+  function zoom(d) {   // 1 in, -1 out, 0 back to 100%
+    const z = d ? (d > 0 ? ZOOMS.find(n => n > settings.zoom) : [...ZOOMS].reverse().find(n => n < settings.zoom)) : 100;
+    if (!z || d > 0 && geo.full) { hint(d > 0 ? 'That’s as big as fits.' + (settings.pad ? ' Closing the scratch pad makes more room.' : '') : 'That’s as small as it goes.'); return; }
+    const b = $('scroll'), part = (b.scrollTop + b.clientHeight / 2) / b.scrollHeight; settings.zoom = z; hint(z + '%', 900); held = null; measure(); saveSettings();
+    b.scrollTop = part * b.scrollHeight - b.clientHeight / 2; if (active && document.activeElement === active.body && !closed(active.ch)) keepCaret(active);
+  }
+  function numberPages() {
+    let n = 0; for (const v of views) for (const d of v.leaf) { n++; d.classList.toggle('left', n % 2 === 0); const t = geo.paged ? String(n) : ''; if (d.firstChild.textContent !== t) d.firstChild.textContent = t; }
+  }
+  function measure() {
+    const vv = window.visualViewport, h = vv ? vv.height : innerHeight, st = document.documentElement.style;
+    st.setProperty('--vh', h + 'px'); $('editor').style.top = (vv ? vv.offsetTop : 0) + 'px';
+    const H = $('scroll').clientHeight || h - 40;
+    pageShape(H); st.setProperty('--below', Math.max(40, Math.round(H * .3)) + 'px');
+    views.forEach(decorate);
+  }
+
+  /* ---------- what's drawn over the words: fading, the freeze line, note markers, additions ---------- */
+  const HL = window.Highlight && CSS.highlights ? Object.fromEntries(['frozen', 'n-blue', 'n-red', 'n-green', 'n-on'].map(k => { const h = new Highlight(); CSS.highlights.set(k, h); return [k, h]; })) : null;
+  if (HL) HL['n-on'].priority = 2;
+  function light(v, name, s, e) { if (HL && e > s) { const r = rangeOf(v, s, e); HL[name].add(r); v.lit.push([name, r]); } }
+  function unlight(v) { for (const [k, r] of v.lit) HL[k].delete(r); v.lit = []; }
+  function decorate(v) { if (!v.due) { v.due = true; requestAnimationFrame(() => { v.due = false; if (v.el.isConnected) draw(v); }); } }
+  function draw(v) {
+    const ch = v.ch, over = v.over, L = ch.text.length; unlight(v); over.replaceChildren();
+    v.el.classList.toggle('locked', R.waiting(ch)); leaves(v);
+    const locked = R.waiting(ch); v.shut.hidden = !locked;
+    if (locked) { v.pad.replaceChildren(); sayShut(v); if (v === active) drawBar(); return; }   // (nothing of it is shown)
+    v.body.classList.toggle('blank', !ch.text && !closed(ch));
+    const line = off => {   // the freeze line: a thin bar between the words
+      const c = rectAt(v, off, true), bar = el('div', 'line'); bar.style.cssText = `left:${c.x - 3}px;top:${c.top}px;height:${c.bottom - c.top}px`; over.append(bar);
+    };
+    const shut = closed(ch); if (shut) light(v, 'frozen', 0, L);
+    if (ch.mode === 'draft') { if (!shut) light(v, 'frozen', 0, ch.freeze); if (ch.text && !shut) line(ch.freeze); }
+    else for (const b of ch.blocks) {
+      if (!shut) light(v, 'frozen', b.s, b.open ? b.freeze : b.e);
+      const t = rectAt(v, b.s), z = rectAt(v, b.e), step = geo.pageH + BETWEEN, bar = (y0, y1) => {
+        const k = el('div', 'blk' + (b.open ? ' open' : '')); k.style.top = y0 + 'px'; k.style.height = y1 - y0 + 'px'; k.title = b.open ? 'The addition you’re writing' : `Addition: opens to notes and edits in ${span(b.ready - now())}`; over.append(k);
+      };
+      if (!geo.paged) bar(t.top, z.bottom);
+      else for (let i = Math.floor(t.top / step); i <= Math.floor(z.bottom / step); i++) bar(Math.max(t.top, i * step + geo.top), Math.min(z.bottom, i * step + geo.pageH - geo.top));   // (not across the gap between pages)
+      if (b.open) line(b.freeze);
+    }
+    const notes = R.visibleNotes(ch, session);
+    if (settings.pad) {
+      const at = {}, w = v.sheet.clientWidth;
+      for (const n of [...notes].sort((a, b) => a.s - b.s)) {
+        light(v, 'n-' + n.color, n.s, n.e);
+        const c = rectAt(v, n.s, n.e > n.s), y = Math.round(c.top), i = at[y] = (at[y] || 0) + 1, d = el('button', 'dot ' + n.color);
+        d.style.left = w - 14 - i * 13 + 'px'; d.style.top = y + (c.bottom - c.top) / 2 - 4 + 'px'; d.dataset.n = n.id;
+        d.title = n.text; d.onclick = () => { const t = v.pad.querySelector(`[data-id="${n.id}"] textarea`); if (t) t.focus(); }; over.append(d);
+      }
+      drawPad(v, notes);
+    }
+    if (v === active) drawBar();
+  }
+
+  /* ---------- the scratch pad ---------- */
+  const drawnY = new WeakMap();
+  function drawPad(v, notes) {
+    const have = new Map([...v.pad.querySelectorAll('.note')].map(n => [n.dataset.id, n])), W = v.pad.clientWidth, placed = [];
+    for (const n of notes) {
+      let box = have.get(n.id); have.delete(n.id);
+      if (!box) { box = noteBox(v, n); v.pad.append(box); }
+      const t = box.querySelector('textarea'), can = R.canChangeNote(v.ch, n, session);
+      box.className = 'note ' + n.color + (can ? '' : ' fixed'); t.readOnly = !can; box.querySelector('.grip').hidden = !can;
+      if (t.value !== n.text) t.value = n.text;
+      t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px';
+      const lim = R.noteLimit(v.ch, n); t.placeholder = lim === Infinity ? 'Note' : `Up to ${lim} words`;
+      placed.push({box, h: box.offsetHeight, left: 6 + n.x * Math.max(0, W - box.offsetWidth - 12), top: Math.max(4, rectAt(v, n.s, n.e > n.s).top + n.dy - 8)});
+    }
+    for (const b of have.values()) b.remove();
+    placed.sort((a, b) => a.top - b.top);   // notes that would cover each other move down
+    placed.forEach((p, i) => { for (let k = 0; k < i; k++) { const q = placed[k]; if (Math.abs(p.left - q.left) < p.box.offsetWidth && p.top < q.top + q.h + 2 && p.top + p.h > q.top) p.top = q.top + q.h + 2; } });
+    for (const p of placed) { p.box.style.left = p.left + 'px'; p.box.style.top = p.top + 'px'; drawnY.set(p.box, p); }
+    let em = v.pad.querySelector('.empty');
+    if (!notes.length && !em) { em = el('div', 'empty'); v.pad.prepend(em); }
+    if (em) { em.hidden = !!notes.length; em.textContent = v.ch.mode === 'draft' ? 'Click beside a line to leave a short note: 6 words at most.' : 'Click beside a line to write a note.'; }
+  }
+  function noteBox(v, n) {
+    const box = el('div', 'note'), grip = el('div', 'grip'), t = el('textarea'); box.dataset.id = n.id; t.rows = 1; t.spellcheck = true; t.setAttribute('aria-label', 'Note');
+    const cur = () => v.ch.notes.find(x => x.id === n.id);
+    const drop = () => { v.ch.notes = v.ch.notes.filter(x => x.id !== n.id); changed(); decorate(v); };
+    for (const c of R.COLORS) { const b = el('button', 'c-' + c); b.title = c; b.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); }; b.onclick = () => { const k = cur(); if (k) { k.color = c; settings.color = c; saveSettings(); changed(); decorate(v); } }; grip.append(b); }
+    const x = el('button', 'x', '×'); x.title = 'Delete this note'; x.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); }; x.onclick = drop; grip.append(x);
+    grip.onpointerdown = e => {   // dragged anywhere on the pad: it still belongs to its line
+      const k = cur(), p = drawnY.get(box); if (!k || !p) return;
+      e.preventDefault(); grip.setPointerCapture(e.pointerId);
+      const x0 = e.clientX, y0 = e.clientY, room = Math.max(1, v.pad.clientWidth - box.offsetWidth - 12), was = p.top; let moved = false;
+      grip.onpointermove = m => { moved = true; box.style.left = Math.min(room + 6, Math.max(6, p.left + m.clientX - x0)) + 'px'; box.style.top = Math.max(4, was + m.clientY - y0) + 'px'; };
+      grip.onpointerup = grip.onpointercancel = () => {
+        grip.onpointermove = grip.onpointerup = grip.onpointercancel = null; if (!moved) return;
+        k.x = Math.min(1, Math.max(0, (parseFloat(box.style.left) - 6) / room)); k.dy = Math.max(-400, Math.min(400, parseFloat(box.style.top) - rectAt(v, k.s, k.e > k.s).top + 8)); changed(); decorate(v);
+      };
+    };
+    t.oninput = () => {
+      const k = cur(); if (!k || !R.canChangeNote(v.ch, k, session)) return;
+      const lim = R.noteLimit(v.ch, k), cut = R.clipWords(t.value, lim);
+      if (cut !== t.value) { const over = R.noteWords(t.value) > lim; t.value = cut; if (over) hint(`Notes here are ${lim} words at most.`); }
+      k.text = t.value; changed(); decorate(v);
+    };
+    t.onkeydown = e => { if (e.key === 'Escape') t.blur(); };
+    const glow = on => { if (!HL) return; HL['n-on'].clear(); const k = on && cur(); if (k && k.e > k.s) HL['n-on'].add(rangeOf(v, k.s, k.e)); const d = v.over.querySelector(`[data-n="${n.id}"]`); if (d) d.classList.toggle('on', on); };
+    t.onfocus = () => { setActive(v); glow(true); }; box.onmouseenter = () => glow(true); box.onmouseleave = () => { if (document.activeElement !== t) glow(false); };
+    t.onblur = () => { glow(false); const k = cur(); if (k && !k.text.trim() && R.canChangeNote(v.ch, k, session)) drop(); };
+    box.append(grip, t); return box;
+  }
+  function wordAt(v, off) {   // the word at a place, or the last one before it on the same line
+    const t = v.ch.text, a = t.lastIndexOf('\n', off - 1) + 1; let z = t.indexOf('\n', off); if (z < 0) z = t.length;
+    const ws = R.words(t, a, z); let w = null; for (const x of ws) if (x[0] <= off) w = x;
+    return w || ws[0] || [off, off];
+  }
+  function offsetAt(v, x, y) {
+    let n, o;
+    if (document.caretPositionFromPoint) { const p = document.caretPositionFromPoint(x, y); if (p) { n = p.offsetNode; o = p.offset; } }
+    else if (document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(x, y); if (r) { n = r.startContainer; o = r.startOffset; } }
+    return n && v.body.contains(n) ? offsetOf(v, n, o) : null;
+  }
+  function addNote(v, s, e, text, color) {
+    const r = R.addNote(v.ch, {id: R.newId('n'), s, e, text, color: color || settings.color}, session);
+    if (!r.ok) { hint(r.msg); return; }
+    changed();
+    if (text) { if (!settings.pad) hint('Noted: ' + text); decorate(v); return; }
+    if (!settings.pad) togglePad(true);
+    draw(v); const t = v.pad.querySelector(`[data-id="${r.note.id}"] textarea`); if (t) t.focus({preventScroll: true});
+  }
+  function padClick(e, v) {
+    if (e.target !== v.pad || v.wasNote) return;
+    const b = v.body.getBoundingClientRect(), y = Math.min(b.bottom - 4, Math.max(b.top + 4, e.clientY));
+    v.pad.style.pointerEvents = 'none'; const off = offsetAt(v, b.right - 3, y); v.pad.style.pointerEvents = '';
+    if (off == null) return;
+    // (the end of a wrapped line is also the start of the next: step back, to stay on the line that was clicked)
+    const w = wordAt(v, off > 0 && v.ch.text[off - 1] !== '\n' ? off - 1 : off); addNote(v, w[0], w[1], '');
+  }
+  // On the laptop, right-clicking gives Windows' own menu (spelling, cut, copy, paste) with an "Add note" section put in by
+  // Longhand.pyw, which asks what goes in it (noteChoices) and says what was picked (noteChosen). noteAt: the words clicked.
+  let noteAt = null;
+  const autoNotes = () => settings.auto.filter(a => a.text.trim());
+  function noteChoices() {
+    if (!noteAt || !views.includes(noteAt.v)) return null;
+    const where = R.noteStage(noteAt.v.ch, noteAt.s, noteAt.e);
+    return where.ok ? {notes: autoNotes().map(a => ({label: a.text.trim(), color: a.color}))} : {why: where.msg};
+  }
+  function noteChosen(i) {   // -1: write your own
+    const n = noteAt, a = autoNotes()[i]; if (!n || !views.includes(n.v)) return;
+    setActive(n.v); if (i < 0) addNote(n.v, n.s, n.e, ''); else if (a) addNote(n.v, n.s, n.e, a.text.trim(), a.color);
+  }
+  function noteMenu(v, s, e, x, y) {   // the app's own small menu: for the + Note button, and on the phone
+    setActive(v);
+    const auto = autoNotes().map(a => ({label: a.text, color: a.color, run: () => addNote(v, s, e, a.text.trim(), a.color)}));
+    const where = R.noteStage(v.ch, s, e), items = where.ok ? [...auto, ...(auto.length ? ['-'] : []), {label: 'Write a note…', run: () => addNote(v, s, e, '')}] : [{text: where.msg}];
+    const sel = getSel(v);
+    if (sel && sel.e > sel.s) items.push('-', {label: 'Copy', run: () => document.execCommand('copy')});
+    menu(x, y, items);
+  }
+  function togglePad(on) { settings.pad = on; document.body.classList.toggle('padOn', on); $('padBtn').classList.toggle('on', on); saveSettings(); measure(); }
+
+  /* ---------- chapters on the page ---------- */
+  function makeView(ch, old) {
+    const v = {leaf: [], under: el('div'), ch, undo: old ? old.undo : [], redo: old ? old.redo : [], lit: [], due: false};
+    v.el = el('section', 'chapter'); v.sheet = el('div', 'sheet'); v.pad = el('aside', 'pad'); v.pad.setAttribute('aria-label', 'Scratch pad');
+    const head = v.head = el('div', 'head'); v.num = el('span'); v.title = el('span', 't', ch.title);
+    v.title.contentEditable = 'plaintext-only'; v.title.spellcheck = false; v.title.setAttribute('aria-label', 'Chapter title'); head.append(v.num, v.title);
+    v.title.oninput = () => { ch.title = v.title.textContent.replace(/\s+/g, ' ').slice(0, 300); if (!ch.title.trim()) { ch.title = ''; v.title.textContent = ''; } changed(); drawNav(); };
+    v.title.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (!closed(ch)) setSel(v, ch.text.length); } };
+    v.title.onfocus = () => setActive(v);
+    v.body = el('div', 'body'); v.body.spellcheck = true; v.body.setAttribute('role', 'textbox'); v.body.setAttribute('aria-multiline', 'true'); v.body.setAttribute('aria-label', 'Chapter text');
+    v.over = el('div', 'over'); v.shut = el('div', 'shut'); v.shut.hidden = true; v.shut.append(el('b'), el('div')); v.sheet.append(v.under, head, v.body, v.shut, v.over); v.el.append(v.sheet, v.pad);
+    const b = v.body;
+    b.addEventListener('beforeinput', e => beforeInput(e, v));
+    b.addEventListener('compositionstart', () => { composing = true; });
+    b.addEventListener('compositionend', () => { composing = false; setTimeout(() => { if (!composing) reconcile(v); }, 0); });
+    b.addEventListener('input', e => { if (!composing && !e.isComposing) reconcile(v); });
+    b.addEventListener('focus', () => setActive(v));
+    b.addEventListener('dragstart', e => e.preventDefault()); b.addEventListener('drop', e => e.preventDefault());
+    b.addEventListener('copy', e => { const s = getSel(v); if (s && s.e > s.s) { e.clipboardData.setData('text/plain', ch.text.slice(s.s, s.e)); e.preventDefault(); } });
+    b.addEventListener('cut', e => { const s = getSel(v); e.preventDefault(); if (s && s.e > s.s) { e.clipboardData.setData('text/plain', ch.text.slice(s.s, s.e)); doOp(v, {at: s.s, del: s.e - s.s, ins: ''}); } });
+    b.addEventListener('keydown', e => { if (/^(Arrow|Page|Home|End)/.test(e.key)) requestAnimationFrame(() => keepCaret(v)); });
+    b.addEventListener('keydown', e => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z') { e.preventDefault(); e.shiftKey ? redo(v) : undo(v); } else if (k === 'y') { e.preventDefault(); redo(v); }
+      else if (k === 'b' || k === 'i') { e.preventDefault(); bold(v, k); } else if (k === 'u') e.preventDefault();
+    });
+    v.sheet.addEventListener('pointerdown', () => setActive(v));
+    v.sheet.addEventListener('contextmenu', e => {
+      if (!b.contains(e.target)) return;
+      const off = offsetAt(v, e.clientX, e.clientY), s = getSel(v); if (off == null) return;
+      const w = s && s.e > s.s && off >= s.s && off <= s.e ? [s.s, s.e] : wordAt(v, off); noteAt = {v, s: w[0], e: w[1]};
+      if (store.nativeMenu) return;
+      e.preventDefault(); noteMenu(v, w[0], w[1], e.clientX, e.clientY);
+    });
+    v.pad.addEventListener('pointerdown', e => { v.wasNote = document.activeElement && document.activeElement.closest && !!document.activeElement.closest('.note'); if (e.target === v.pad) setActive(v); });
+    v.pad.addEventListener('click', e => padClick(e, v));
+    return v;
+  }
+  const closed = ch => ch.mode === 'review' || R.waiting(ch);   // (to read, not to type in)
+  function sayShut(v) { v.shut.firstChild.textContent = 'Locked'; v.shut.lastChild.textContent = `${waitName(v.ch)} opens in ${span(v.ch.pending.ready - now())}.`; }
+  function modeOf(v) {
+    v.title.contentEditable = R.waiting(v.ch) ? 'false' : 'plaintext-only';
+    v.body.contentEditable = closed(v.ch) ? 'false' : 'true';
+    v.num.textContent = `CHAPTER ${views.indexOf(v) + 1}` + (v.ch.drafts.length ? ` · DRAFT ${R.draftNo(v.ch)}` : '');
+  }
+  function build() {
+    const old = new Map(views.map(v => [v.ch.id, v])); views.forEach(unlight);
+    views = book.chapters.map(ch => { const o = old.get(ch.id); return makeView(ch, o && o.ch.text === ch.text && o.ch.mode === ch.mode ? o : null); });
+    $('paper').replaceChildren(...views.map(v => v.el));
+    views.forEach(v => { render(v); modeOf(v); decorate(v); });
+    active = views.find(v => active && v.ch.id === active.ch.id) || views[0]; lastSel = null; drawNav(); drawBar(); drawOld();
+  }
+  function setActive(v) { if (active !== v) { active = v; drawNav(); drawBar(); drawOld(); } }
+
+  /* ---------- earlier drafts, on the left ---------- */
+  // Opens by itself for a redraft. Otherwise a button shows it, in any mode, though not while the chapter is locked. It can't be selected, so nothing can be copied out of it.
+  const oldWant = new Map(), oldPick = new Map(); let oldShown = '';
+  const oldAble = ch => ch.drafts.length > 0 && !R.waiting(ch);
+  function drawOld() {
+    const ch = active && active.ch, able = !!ch && oldAble(ch), on = able && (oldWant.has(ch.id) ? oldWant.get(ch.id) : ch.redraft);
+    $('oldBtn').hidden = !able; $('oldBtn').classList.toggle('on', on);
+    if ($('old').hidden === on) { $('old').hidden = !on; document.body.classList.toggle('oldOn', on); measure(); }
+    if (!on) { oldShown = ''; return; }
+    const n = ch.drafts.length, k = Math.min(n - 1, oldPick.has(ch.id) ? oldPick.get(ch.id) : n - 1), key = `${ch.id} ${k} ${n}`;
+    if (key === oldShown) return; oldShown = key;
+    $('oldPick').replaceChildren(...ch.drafts.map((d, i) => { const o = el('option', '', 'Draft ' + (i + 1)); o.value = i; return o; })); $('oldPick').value = k;
+    const d = ch.drafts[k], out = []; let at = 0;
+    for (const para of d.text.split('\n')) {
+      const p = el('p'), end = at + para.length, near = [...d.marks, ...d.notes.map(x => [x.s, x.e, x.color])].filter(m => m[0] < end && m[1] > at);
+      const cuts = [...new Set([at, end, ...near.flatMap(m => [Math.max(at, m[0]), Math.min(end, m[1])])])].sort((a, b) => a - b);
+      for (let i = 0; i + 1 < cuts.length; i++) p.append(el('span', near.filter(m => m[0] <= cuts[i] && m[1] >= cuts[i + 1]).map(m => m[2]).join(' '), d.text.slice(cuts[i], cuts[i + 1])));
+      out.push(p, ...d.notes.filter(x => x.s >= at && x.s <= end && x.text.trim()).sort((a, b) => a.s - b.s).map(x => el('div', 'said ' + x.color, x.text)));
+      at = end + 1;
+    }
+    $('oldText').replaceChildren(...out); $('old').scrollTop = 0;
+  }
+  function goTo(v) {
+    setActive(v); $('nav').classList.remove('open');
+    if (closed(v.ch) || store.phone) v.el.scrollIntoView(); else { setSel(v, v.ch.text.length); keepCaret(v); }
+  }
+  async function toWord() { await flush(); try { const r = await store.exportDocx(file); if (r) hint('Saved ' + r); } catch (e) { hint('Couldn’t save it: ' + (e.message || e)); } }
+  function drawNav() {
+    const list = $('navList'), items = [];
+    const t = el('button', 'navItem'), ts = el('span'); ts.append(el('b', '', book.title), el('small', '', 'rename')); t.append(ts);
+    t.onclick = async () => { const n = await askText('Book title', book.title, 'Save'); if (n) { book.title = n.slice(0, 300); changed(); drawNav(); } }; items.push(t);
+    views.forEach((v, i) => {
+      const b = el('button', 'navItem' + (v === active ? ' cur' : '')), s = el('span'), p = v.ch.pending;
+      s.append(el('b', '', `${i + 1}. ${v.ch.title || 'Chapter ' + (i + 1)}`), el('small', '', R.NAMES[v.ch.mode] + (p ? ' → ' + waitName(v.ch) : ''))); b.append(s);
+      b.onclick = () => goTo(v); b.oncontextmenu = e => { e.preventDefault(); chapterMenu(v, i, e.clientX, e.clientY); }; items.push(b);
+      if (v === active) { const m = el('button', 'navItem'); m.append(el('small', '', 'Move or delete this chapter')); m.onclick = e => chapterMenu(v, i, e.clientX, e.clientY); items.push(m); }
+    });
+    if (store.exportDocx) { const x = el('button', 'navItem'); x.append(el('small', '', 'Export to Word')); x.onclick = toWord; items.push(x); }
+    list.replaceChildren(...items);
+  }
+  function chapterMenu(v, i, x, y) {
+    const move = d => { const c = book.chapters; [c[i], c[i + d]] = [c[i + d], c[i]]; changed(); build(); };
+    menu(x, y, [...(i ? [{label: 'Move up', run: () => move(-1)}] : []), ...(i < views.length - 1 ? [{label: 'Move down', run: () => move(1)}] : []), {label: 'Delete chapter', run: async () => {
+      if (!await ask('Delete this chapter?', `“${v.ch.title || 'Chapter ' + (i + 1)}” has ${R.count(v.ch.text)} words. ${store.keep ? 'A copy of the book as it is now is kept in the Versions folder first.' : 'Earlier versions stay on GitHub.'}`, 'Delete', true)) return;
+      await flush(); if (store.keep) await store.keep(file);
+      book.chapters = book.chapters.filter(c => c !== v.ch); if (!book.chapters.length) book.chapters.push(R.newChapter());
+      changed(); build();
+    }}]);
+  }
+
+  /* ---------- the bar: mode, waiting, allowance ---------- */
+  const waitName = ch => ch.pending.kind === 'save' ? 'Draft ' + (R.draftNo(ch) + 1) : ch.pending.kind === 'redraft' ? 'Redraft' : R.NAMES[ch.pending.to];
+  function drawBar() {
+    if (!active) return;
+    const ch = active.ch, box = $('modes'); box.replaceChildren();
+    for (const m of R.MODES) {
+      const b = el('button', m === ch.mode ? 'on' : '', R.NAMES[m]); b.setAttribute('aria-pressed', m === ch.mode); b.onclick = () => switchMenu(m, b); box.append(b);
+      if (m === 'draft') box.append(el('i'));
+    }
+    drawWait(); drawAllow();
+    $('finishDraft').hidden = R.waiting(ch); $('finishDraft').firstChild.textContent = 'Finish draft ' + R.draftNo(ch);
+    $('finishAdd').hidden = !(ch.mode === 'add' && R.openBlock(ch)) || R.waiting(ch);
+    const w = R.count(ch.text), all = book.chapters.reduce((n, c) => n + (c === ch ? w : R.count(c.text)), 0);
+    $('count').textContent = `${w.toLocaleString()} words` + (views.length > 1 ? ` of ${all.toLocaleString()}` : '');
+  }
+  function drawWait() {
+    const w = $('wait'), p = active && active.ch.pending;
+    if (!p) { w.replaceChildren(); return; }
+    const text = `${waitName(active.ch)} in ${span(p.ready - now())}`;
+    if (!w.firstChild) { const c = el('button', '', 'cancel'); c.onclick = () => { R.cancel(active.ch); waited(active); }; w.append('', c); }
+    w.firstChild.data = text;
+  }
+  function drawAllow() {
+    const a = $('allow'), ch = active && active.ch; a.textContent = ''; a.className = '';
+    if (!ch || ch.mode !== 'edit' && ch.mode !== 'add' || !lastSel || lastSel.v !== active) return;
+    const o = Math.min(lastSel.e, ch.text.length), b = R.openBlock(ch);
+    if (b && o >= b.s && o <= b.e) { a.textContent = `Addition: ${R.count(ch.text, b.s, b.e)} words`; return; }
+    const n = R.newIn(ch.text, ch.fresh, ch.blocks, o, o); a.textContent = `New words here: ${n} of ${R.NEW_MAX}`; if (n >= 35) a.className = 'low';
+  }
+  function waited(v) { if (R.waiting(v.ch)) { v.undo = []; v.redo = []; noteAt = null; if (lastSel && lastSel.v === v) lastSel = null; if (v.el.contains(document.activeElement)) document.activeElement.blur(); getSelection().removeAllRanges(); }
+    changed(); modeOf(v); draw(v); drawBar(); drawNav(); drawOld(); if (R.waiting(v.ch)) v.el.scrollIntoView(); }   // a wait was started or cancelled
+  function above(btn, items) { const r = btn.getBoundingClientRect(); menu(r.left, 0, items); const q = $('menu'); q.style.top = Math.max(6, r.top - q.offsetHeight - 10) + 'px'; }
+  function finishMenu(btn) {
+    if (active.ch.mode === 'draft') { switchMenu('review', btn); return; }   // (finishing in Draft is leaving Draft)
+    const v = active, n = R.draftNo(v.ch), items = [{text: `This finishes draft ${n} and locks the chapter: you can’t read, change or note on it. After 1 day the editor opens on draft ${n + 1}, with a fresh count of new words.`}];
+    if (R.openBlock(v.ch)) items.push({text: 'It finishes your addition too.'});
+    above(btn, [...items, {label: `Finish draft ${n}`, run: () => { R.finishDraft(v.ch, now()); waited(v); }}]);
+  }
+  function switchMenu(m, btn) {
+    const v = active, ch = v.ch, to = R.target(ch, m);
+    if (m === ch.mode) return;
+    if (R.waiting(ch)) { hint(`Locked: ${waitName(ch)} opens in ${span(ch.pending.ready - now())}. Cancel the wait first to do something else.`, 5000); return; }
+    const d = R.delay(ch.mode, to), items = [{text: ch.mode === 'draft' ? `This finishes draft ${R.draftNo(ch)} and locks the chapter: you can’t read, change or note on it. After ${waitWords(d)}, draft ${R.draftNo(ch) + 1} opens in ${R.NAMES[to]}.` : `${R.NAMES[to]} opens after ${waitWords(d)}. Until then the chapter is locked: you can’t read, change or note on it.`}];
+    if (to !== m) items.push({text: 'From a draft, the editor always opens in Review.'});
+    if (ch.mode === 'add' && R.openBlock(ch)) items.push({text: 'Leaving Add finishes your addition: it’s then locked for a day.'});
+    items.push({label: to === 'draft' ? 'Carry on drafting from the end' : ch.mode === 'draft' ? `Finish draft ${R.draftNo(ch)}` : 'Start the wait', run: () => { R.request(ch, to, now()); waited(v); }});
+    if (to === 'draft') items.push({label: 'Redraft from a blank page', run: () => { R.askRedraft(ch, now()); waited(v); }}, {text: 'A redraft puts this draft and its notes on the left, to look at but not copy, and you type the chapter again.'});
+    above(btn, items);
+  }
+  function tick() {
+    if (!book) return;
+    let any = false; const t = now();
+    for (const v of views) if (R.settle(v.ch, t)) {
+      any = true; v.undo = []; v.redo = []; lastSel = null; render(v); modeOf(v); decorate(v); oldWant.delete(v.ch.id); oldPick.delete(v.ch.id);
+      hint(`${v.ch.title || 'Chapter ' + (views.indexOf(v) + 1)}, draft ${R.draftNo(v.ch)}, is in ${R.NAMES[v.ch.mode]}.`, 5000);
+    }
+    if (any) { changed(); drawNav(); drawBar(); drawOld(); } else drawWait();
+    for (const v of views) if (R.waiting(v.ch)) sayShut(v);
+  }
+
+  /* ---------- the shelf ---------- */
+  async function shelf() {
+    await flush(); book = null; views.forEach(unlight); views = []; active = null; file = ''; drawOld(); $('editor').hidden = true; $('shelf').hidden = false; closeMenu();
+    if (store.opened) store.opened('');
+    const box = $('books'); let list;
+    try { list = await store.list(); } catch (e) { hint('Couldn’t list your books: ' + (e.message || e)); list = []; }
+    const tiles = list.map(b => { const t = el('button', 'book'); t.append(el('b', '', b.title), el('small', '', b.info || '')); t.onclick = () => open(b.file);
+      t.oncontextmenu = e => { e.preventDefault(); if (store.remove) menu(e.clientX, e.clientY, [{label: 'Delete book', run: async () => { if (await ask('Delete this book?', `“${b.title}” moves to the Deleted folder in your library, where you can get it back.`, 'Delete', true)) { await store.remove(b.file); shelf(); } }}]); }; return t; });
+    const n = el('button', 'book new', '+ New book');
+    n.onclick = async () => { const title = await askText('What’s it called?', '', 'Create'); if (title) { const b = R.newBook(title); try { open(await store.create(title, JSON.stringify(b, null, 1))); } catch (e) { hint('Couldn’t make it: ' + (e.message || e)); } } };
+    box.replaceChildren(...tiles, n);
+  }
+  async function open(f) {
+    let b = null;
+    try { b = R.cleanBook(JSON.parse(await store.read(f))); } catch (e) { hint('Couldn’t open it: ' + (e.message || e)); return; }
+    if (!b) { hint('That isn’t a Longhand book.'); return; }
+    file = f; book = b; active = null; views = []; for (const c of book.chapters) if (R.settle(c, now())) changed();
+    $('shelf').hidden = true; $('editor').hidden = false; saveSays(!dirty); measure(); build();   // (measured now that it's on screen)
+    if (store.opened) store.opened(f);
+    requestAnimationFrame(() => goTo(views[views.length - 1]));
+  }
+
+  /* ---------- settings ---------- */
+  let setT = 0;
+  function saveSettings() { clearTimeout(setT); setT = setTimeout(() => { if (store && store.putSettings) store.putSettings(JSON.stringify(settings)); }, 300); }
+  function applySettings() {
+    const c = document.body.classList; c.toggle('night', settings.theme === 'night'); c.toggle('sepia', settings.theme === 'sepia'); c.toggle('typewriter', settings.typewriter); c.toggle('padOn', settings.pad);
+    $('padBtn').classList.toggle('on', settings.pad); measure();
+  }
+  function loadSettings(raw) {
+    let s = {}; try { s = JSON.parse(raw || '{}') || {}; } catch (e) {}
+    settings = {...DEFAULTS}; for (const k in DEFAULTS) if (typeof s[k] === typeof DEFAULTS[k]) settings[k] = s[k];
+    settings.pt = Math.min(18, Math.max(8, +settings.pt || 11)); settings.zoom = Math.min(200, Math.max(50, +settings.zoom || 100)); if (!PAGES[settings.page]) settings.page = 'paperback'; if (!R.COLORS.includes(settings.color)) settings.color = 'blue';
+    settings.auto = (Array.isArray(settings.auto) ? settings.auto : DEFAULTS.auto).filter(a => a && typeof a.text === 'string').slice(0, 20).map(a => ({text: a.text.slice(0, 60), color: R.COLORS.includes(a.color) ? a.color : 'blue'}));
+  }
+  function pick(options, value, on) { const s = el('select'); for (const [k, t] of options) { const o = el('option', '', t); o.value = k; s.append(o); } s.value = value; s.onchange = () => on(s.value); return s; }
+  function settingsBox() {
+    dialog((box, close) => {
+      const line = (text, c) => { const l = el('label'); l.append(el('span', '', text), c); return l; }, upd = () => { applySettings(); saveSettings(); };
+      const tw = el('input'); tw.type = 'checkbox'; tw.checked = settings.typewriter; tw.onchange = () => { settings.typewriter = tw.checked; upd(); };
+      box.append(el('h2', '', 'Settings'), line('Paper', pick([['paper', 'Book'], ['sepia', 'Old book'], ['night', 'Night']], settings.theme, x => { settings.theme = x; upd(); })),
+        ...(store.phone ? [] : [line('Page size', pick(Object.entries(PAGES).map(([k, p]) => [k, `${p.name} (${p.w} × ${p.h} mm)`]), settings.page, x => { settings.page = x; upd(); }))]),
+        line('Text size', pick([9, 10, 10.5, 11, 11.5, 12, 13, 14, 16].map(n => [n, n + ' pt' + (n === 11 ? ' (usual for a book)' : '')]), settings.pt, x => { settings.pt = +x; upd(); })), line('Typewriter scrolling', tw), el('h3', '', 'Auto-notes'));
+      if (store.phone) box.append(el('p', '', 'These come from the laptop: ' + (settings.auto.map(a => a.text).join(', ') || 'none') + '.'));
+      else {
+        box.append(el('p', '', 'The ready-made notes you get by right-clicking. Draft notes can be 6 words at most, Review notes 15.'));
+        const list = el('div'), draw = () => { list.replaceChildren(...settings.auto.map((a, i) => {
+          const r = el('div', 'auto'), t = el('input'), x = el('button', '', '×'); t.value = a.text; t.maxLength = 60; t.setAttribute('aria-label', 'Auto-note'); t.oninput = () => { a.text = t.value; saveSettings(); };
+          x.title = 'Remove'; x.onclick = () => { settings.auto.splice(i, 1); saveSettings(); draw(); }; r.append(t, pick(R.COLORS.map(c => [c, c]), a.color, c => { a.color = c; saveSettings(); }), x); return r; })); }; draw();
+        const add = el('button', 'quiet', '+ Auto-note'); add.onclick = () => { settings.auto.push({text: '', color: 'blue'}); draw(); list.lastChild.firstChild.focus(); }; box.append(list, add);
+      }
+      if (store.exportDocx && book) { const x = el('button', 'quiet', 'Export this book to Word'); x.onclick = () => { close(); toWord(); }; box.append(el('h3', '', 'Word'), el('p', '', 'A copy with your page size and text size.'), x); }
+      if (store.about) { const p = el('p', ''); box.append(el('h3', '', store.phone ? 'This phone' : 'Your books'), p); store.about(p, close); }
+      const row = el('div', 'row'), ok = el('button', 'btn gold', 'Done'); ok.onclick = close; row.append(ok); box.append(row);
+    });
+  }
+
+  /* ---------- changes from the other side (laptop or phone) ---------- */
+  // Merge the other side's copy of a book into this one; gives the merged text, or null if now isn't the moment.
+  async function takeIn(f, base, theirs, from) {
+    const parse = t => { try { return t ? R.cleanBook(JSON.parse(t)) : null; } catch (e) { return null; } };
+    const T = parse(theirs), B = parse(base); if (!T) throw new Error('not a book');
+    const isOpen = f === file && book;
+    if (isOpen && (composing || document.activeElement && document.activeElement.closest('.note, .head'))) return null;
+    const mine = isOpen ? R.cleanBook(JSON.parse(JSON.stringify(book))) : parse(await store.read(f)); if (!mine) throw new Error('this side’s copy can’t be read');
+    const m = R.mergeBooks(B, mine, T, from), text = JSON.stringify(m.book, null, 1);
+    if (isOpen && JSON.stringify(m.book) !== JSON.stringify(mine)) {
+      const v = active, s = v && document.activeElement === v.body ? getSel(v) : null, same = s && v.ch.text, top = $('scroll').scrollTop;
+      book = m.book; build(); $('scroll').scrollTop = top;
+      if (s && active.ch.text === same && !closed(active.ch)) setSel(active, s.s, s.e);
+      if (m.copies.length) hint(`Changed on both sides, so both are kept: ${m.copies.join(', ')}.`, 8000);
+    }
+    return text;
+  }
+
+  /* ---------- starting up ---------- */
+  $('toShelf').onclick = shelf; $('setBtn').onclick = $('shelfSettings').onclick = settingsBox;
+  $('padBtn').onclick = () => togglePad(!settings.pad);
+  $('navBtn').onclick = () => $('nav').classList.toggle('open'); $('navEdge').onmouseenter = () => $('nav').classList.add('open'); $('nav').onmouseleave = () => $('nav').classList.remove('open');
+  $('navAdd').onclick = () => { const i = views.indexOf(active) + 1; book.chapters.splice(i, 0, R.newChapter()); changed(); build(); goTo(views[i]); };
+  $('finishAdd').onclick = async () => { const v = active; if (await ask('Finish this addition?', 'It’s then locked for a day: you can read it, but not change it or make notes on it. You can start another one straight away.', 'Finish')) { R.finishAddition(v.ch, now()); v.undo = []; v.redo = []; changed(); decorate(v); drawBar(); } };
+  $('finishDraft').onclick = () => finishMenu($('finishDraft'));
+  $('saveBtn').onclick = saveNow; $('saveBtn').onpointerdown = e => e.preventDefault();   // (the cursor stays in the text)
+  $('saveBtn').addEventListener('animationend', e => { if (e.animationName === 'ripple') $('saveBtn').classList.remove('closing'); });
+  let wheelT = 0; addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); if (book && performance.now() - wheelT > 90) { wheelT = performance.now(); zoom(e.deltaY < 0 ? 1 : -1); } }, {passive: false});
+  $('oldBtn').onclick = $('oldClose').onclick = () => { oldWant.set(active.ch.id, $('old').hidden); drawOld(); };
+  $('oldPick').onchange = () => { oldPick.set(active.ch.id, +$('oldPick').value); drawOld(); };
+  for (const k of ['copy', 'cut', 'dragstart', 'selectstart', 'contextmenu']) $('old').addEventListener(k, e => e.preventDefault());
+  $('noteBtn').onpointerdown = e => e.preventDefault();
+  $('noteBtn').onclick = () => { const l = lastSel; if (!l || !views.includes(l.v)) { hint('Pick some words first, or put the cursor where the note goes.'); return; } const w = l.e > l.s ? [l.s, l.e] : wordAt(l.v, l.s), r = $('noteBtn').getBoundingClientRect(); noteMenu(l.v, w[0], w[1], r.left, r.top - 230); };
+  document.addEventListener('selectionchange', () => { const v = views.find(v => { const s = getSelection(); return s.rangeCount && v.body.contains(s.anchorNode); }); if (v) { const s = getSel(v); if (s) { lastSel = {v, ...s}; if (v === active) drawAllow(); } } });
+  document.addEventListener('pointerdown', e => { if (!$('menu').contains(e.target)) closeMenu(); if (!$('nav').contains(e.target) && !$('navBtn').contains(e.target) && !$('menu').contains(e.target)) $('nav').classList.remove('open'); }, true);
+  document.addEventListener('contextmenu', () => { noteAt = null; }, true);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeMenu();
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[-_=+0]$/.test(e.key)) { e.preventDefault(); if (book) zoom(e.key === '0' ? 0 : /[=+]/.test(e.key) ? 1 : -1); }
+    if ((e.ctrlKey || e.metaKey) && e.key === '.' && book) { e.preventDefault(); togglePad(!settings.pad); }
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveNow(); }
+  });
+  $('scroll').addEventListener('scroll', holdOn); for (const k of ['wheel', 'pointerdown', 'touchstart']) $('scroll').addEventListener(k, () => { held = null; }, {passive: true});
+  let scrollT = 0;
+  $('scroll').addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = setTimeout(() => {   // the chapter you've scrolled to is the one the bar is about
+    if (!active || document.activeElement === active.body && !closed(active.ch)) return;
+    const mid = innerHeight / 2, v = views.find(v => { const r = v.el.getBoundingClientRect(); return r.top <= mid && r.bottom >= mid; }); if (v) setActive(v); }, 120); }, {passive: true});
+  addEventListener('resize', measure); if (window.visualViewport) { visualViewport.addEventListener('resize', measure); visualViewport.addEventListener('scroll', measure); }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else tick(); });
+  addEventListener('pagehide', () => { flush(); });
+  setInterval(tick, 1000); measure();
+
+  async function start(s) { store = s; $('noteBtn').hidden = !s.phone;   // (a phone has no right-click)
+    loadSettings(await s.getSettings()); applySettings(); await shelf(); }
+  window.LH = {start, flush, takeIn, noteChoices, noteChosen, hint, dialog, el, shelf, get file() { return file; }, get dirty() { return dirty; }, get book() { return book; }, get settings() { return settings; },
+    setAuto(a) { loadSettings(JSON.stringify({...settings, auto: a})); }, sync(text) {   // (on the phone the circle says it, and words are kept for when something's wrong)
+      if (!store || !store.phone) { $('sync').textContent = text; return; }
+      const fine = text === 'Saved' || text === 'Sending…'; saveSays(text === 'Saved' && !dirty, !fine); $('sync').textContent = fine ? '' : text; }};
+
+  /* ---------- the laptop's store: Longhand.pyw ---------- */
+  function laptop() {
+    const api = window.pywebview.api, call = async (name, ...a) => { const r = await api[name](...a); if (r && r.error) throw new Error(r.error); return r; };
+    const s = {nativeMenu: true, list: () => call('list_books'), read: async f => (await call('read_book', f)).text, write: (f, t) => call('write_book', f, t).then(() => { soon(); }), create: async (title, t) => (await call('new_book', title, t)).file,
+      keep: f => call('keep', f), remove: f => call('delete_book', f), getSettings: async () => (await call('get_settings')).text, putSettings: t => call('put_settings', t), exportDocx: async f => (await call('export_docx', f)).path,
+      about: async p => { const i = await call('about'); p.textContent = `Kept in ${i.library}. ${i.phone ? 'Phone sync is on.' : 'Phone sync isn’t set up yet: see Phone\\SETUP.md.'} `; const b = el('button', 'quiet', 'Open the folder'); b.onclick = () => call('show_library'); p.append(b); }};
+    // Phone sync: bring the phone's changes in, then send ours up. Every half minute, and soon after each save.
+    let t = 0, busy = false;
+    const soon = () => { clearTimeout(t); t = setTimeout(sync, 15000); };
+    async function sync() {
+      clearTimeout(t); if (busy) return; busy = true;
+      try {
+        for (let go = 0; go < 3; go++) {
+          await flush();
+          const got = await call('sync_pull'); if (got.off) { busy = false; return; }   // (not set up: nothing more to do till next start)
+          let waiting = false;
+          for (const g of got.books) {
+            // The open book saves the merged words itself, after anything typed meanwhile; others are written straight away.
+            if (!g.isNew) await call('keep', g.file);
+            const text = g.isNew ? g.theirs : await takeIn(g.file, g.base, g.theirs, 'phone');
+            if (text == null) { waiting = true; continue; }
+            const isOpen = g.file === file;
+            if (isOpen) { changed(); if (!await flush()) { waiting = true; continue; } }
+            await call('sync_took', g.file, isOpen ? null : text, g.digest);
+            if (g.isNew && !$('shelf').hidden) shelf();
+          }
+          if (waiting) break;
+          if (!(await call('sync_push')).again) break;
+        }
+        LH.sync('Phone: up to date');
+      } catch (e) { LH.sync('Phone: not synced'); $('sync').title = String(e.message || e); }
+      busy = false; clearTimeout(t); t = setTimeout(sync, 30000);
+    }
+    start(s).then(sync);
+  }
+  if (!window.LH_PHONE && !window.LH_TEST) { if (window.pywebview && window.pywebview.api && window.pywebview.api.list_books) laptop(); else addEventListener('pywebviewready', laptop); }
+})();
+</script>
+<script>LH_PHONE.begin();</script>
+</body>
+</html>
