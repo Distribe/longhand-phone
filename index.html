@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lAhFUllZcxjIycjN+SQARAS69ZRZDyrtMYijrWYicq0=' 'sha256-GHNJHeyBp+CRNfOpfghZt0jwDdvC5/TMuisuYplPdaY=' 'sha256-NhtZXilP0Thkr4Gd/lUcykDzguwv/vxqHWrF/tuqwzw=' 'sha256-sRl5hoW6tOKQhDAlw78PafftuaZUim68SySD89d1BWg='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UW0mhZrSWgc1cmWfYrAVHMfoGC2Ckn3NSIx5UEuQTzE=' 'sha256-GHNJHeyBp+CRNfOpfghZt0jwDdvC5/TMuisuYplPdaY=' 'sha256-wZhjETNeWbGVEXdGMwCbY2ybWYz37EBwyFygTX4mYo0=' 'sha256-sRl5hoW6tOKQhDAlw78PafftuaZUim68SySD89d1BWg='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Longhand">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="apple-touch-icon" href="icon.png">
-<meta name="longhand-version" content="b349310b5754">
+<meta name="longhand-version" content="46d9fce64fbf">
 <title>Longhand</title>
 <style>/* Longhand. A dark surround and a paper page, with very little else. The look follows NEO (MIT licence, (c) 2026 Hugh Howey). */
 :root{color-scheme:dark;--bg:#191919;--pane:#202020;--line:#2c2c2c;--text:#ddd;--muted:#8a8a8a;--accent:#c9a86a;
@@ -221,13 +221,14 @@ body.padOn .pad{display:block}
 @media (max-width:860px){
   :root{--padW:min(270px,76vw)}
   html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-  html,body,#shelf,#editor,#scroll,#paper,.sheet,.body,.pad,#old,#nav,#bar,#bar button{touch-action:pan-x pan-y}   /* (no zooming by pinch or double tap) */
+  html,body,#shelf,#editor,#scroll,#paper,.sheet,.body,.pad,#old,#nav,#bar,#bar button{touch-action:pan-x pan-y}   /* (a pinch is Longhand's, not the browser's) */
   #shelf{padding:max(28px,env(safe-area-inset-top)) 20px 60px}
-  #paper{padding-left:0;padding-right:0}
+  #paper{padding-left:0;padding-right:0;width:calc(100%*var(--pz,1))}
+  body.zoomed #scroll{overflow-x:auto}
   .chapter{position:relative;margin-bottom:26px;overflow:hidden}
-  .sheet{flex:1 1 100%;padding:44px 22px 70px 26px;min-height:var(--leafH,calc(var(--vh)*.88))}
+  .sheet{flex:1 1 100%;padding:44px calc(22px*var(--pz,1)) 70px calc(26px*var(--pz,1));min-height:var(--leafH,calc(var(--vh)*.88))}
   .leaf,.leaf.left{border-radius:0;box-shadow:none}.leaf::before{display:none}
-  .blk{left:20px;width:2px}  body.padOn .pad{position:absolute;right:0;top:0;bottom:0;width:var(--padW);background:var(--bg);z-index:6}
+  .blk{left:calc(20px*var(--pz,1));width:2px}  body.padOn .pad{position:absolute;right:0;top:0;bottom:0;width:var(--padW);background:var(--bg);z-index:6}
   .pad .empty{padding-top:50px}
   .slim{display:inline}
   #old{right:0;bottom:auto;width:auto;height:40%;box-shadow:0 4px 18px rgba(0,0,0,.5)}
@@ -306,7 +307,7 @@ body.padOn .pad{display:block}
 //   freeze   (draft) everything before this place is frozen; it only ever moves forward
 //   fresh    [[start, end]]: words typed while editing, counted against the 40-in-80 allowance
 //   blocks   additions: [{id, s, e, freeze, open, ready}]. open: still being written. Then locked until 'ready'.
-//   notes    [{id, s, e, text, color, stage, session, x, dy}]
+//   notes    [{id, s, e, text, color, stage, x, dy}]
 // Times are ordinary clock times (ms) kept in the chapter itself, so a wait carries on while the app is closed.
 (function (root) {
   'use strict';
@@ -583,25 +584,21 @@ body.padOn .pad{display:block}
     for (let i = 0; i + lim.max < all.length; i++) if (all[i] <= here && all[i + lim.max] >= here && all[i + lim.max] - all[i] < NOTE_SPAN) return false;
     return true;
   }
-  function addNote(ch, n, session) {
+  function addNote(ch, n) {
     const where = noteStage(ch, n.s, n.e);
     if (!where.ok) return where;
     const lim = NOTE[where.stage];
     if (lim && noteWords(n.text) > lim.words) return {ok: false, msg: `Notes here are ${lim.words} words at most.`};
     if (!noteRoom(ch, n.s, where.stage)) return {ok: false, msg: `That’s the limit here: ${lim.max} notes in 200 words.`};
-    const note = {id: n.id, s: n.s, e: n.e, text: n.text || '', color: COLORS.includes(n.color) ? n.color : 'blue', stage: where.stage, session, x: n.x || 0, dy: n.dy || 0};
+    const note = {id: n.id, s: n.s, e: n.e, text: n.text || '', color: COLORS.includes(n.color) ? n.color : 'blue', stage: where.stage, x: n.x || 0, dy: n.dy || 0};
     ch.notes.push(note);
     return {ok: true, note};
   }
-  // A draft starts each session with a clean pad: earlier notes are kept, but only the editor shows them. The phone and
-  // the laptop share a session: 'since' is when it began, and notes made after that show whichever one they were made on.
-  const SESSION = 4 * HOUR;   // (opening Longhand, on either, carries on from the last 4 hours)
-  const noteTime = n => parseInt(n.id.slice(-8), 36) || 0;   // (an id ends with when it was made: see newId)
-  const thisSession = (n, session, since = Infinity) => n.stage === 'draft' && (n.session === session || noteTime(n) >= since);
-  const visibleNotes = (ch, session, since) => waiting(ch) ? [] : ch.mode === 'draft' ? ch.notes.filter(n => thisSession(n, session, since)) : ch.notes;
-  function canChangeNote(ch, n, session, since) {
+  // In Draft you see every note made while drafting, on the phone or the laptop. The editor's notes show only in the editor.
+  const visibleNotes = ch => waiting(ch) ? [] : ch.mode === 'draft' ? ch.notes.filter(n => n.stage === 'draft') : ch.notes;
+  function canChangeNote(ch, n) {
     if (waiting(ch)) return false;
-    if (ch.mode === 'draft') return thisSession(n, session, since);
+    if (ch.mode === 'draft') return n.stage === 'draft';
     if (ch.blocks.some(b => !b.open && n.s < b.e && n.e > b.s)) return false;
     return ch.mode === 'review' ? n.stage === 'review' : true;
   }
@@ -637,7 +634,7 @@ body.padOn .pad{display:block}
       return {id: id(b.id, 'a'), s, e, freeze: Math.min(e, Math.max(s, at(b.freeze))), open: b.open === true, ready: num(b.ready, 0, 1e14, 0)}; }).filter(b => b.e > b.s);
     const notes = o => arr(o.notes).filter(n => n && typeof n === 'object').map(n => { const [s, e] = range([n.s, n.e]);
       return {id: id(n.id, 'n'), s, e, text: str(n.text, 5000), color: COLORS.includes(n.color) ? n.color : 'blue', stage: ['draft', 'review', 'edit'].includes(n.stage) ? n.stage : 'edit',
-        session: str(n.session, 60), x: num(n.x, 0, 1, 0), dy: num(n.dy, -400, 400, 0)}; });
+        x: num(n.x, 0, 1, 0), dy: num(n.dy, -400, 400, 0)}; });
     out.notes = notes(c); out.redraft = out.mode === 'draft' && c.redraft === true;
     const p = c.pending;
     if (p && MODES.includes(p.to) && Number.isFinite(p.ready)) {
@@ -693,7 +690,7 @@ body.padOn .pad{display:block}
     return {book: {...mine, title: f('title'), author: f('author'), chapters: chapters.length ? chapters : [newChapter()]}, copies};
   }
 
-  const api = {MIN, HOUR, DAY, SESSION, LIVE, NEW_MAX, NEW_SPAN, NOTE, MODES, COLORS, NAMES, WHY, words, count, dash, liveStart, splice, mapRange, mapMarks,
+  const api = {MIN, HOUR, DAY, LIVE, NEW_MAX, NEW_SPAN, NOTE, MODES, COLORS, NAMES, WHY, words, count, dash, liveStart, splice, mapRange, mapMarks,
     delay, target, request, cancel, draftNo, waiting, finishDraft, askRedraft, openBlock, finishAddition, settle, newIn, check, apply, undo, canFormat, format,
     noteStage, noteWords, addNote, visibleNotes, canChangeNote, noteLimit, clipWords, newId, newChapter, newBook, cleanBook, mergeBooks};
   if (typeof module !== 'undefined') module.exports = api; else root.R = api;
@@ -897,8 +894,8 @@ body.padOn .pad{display:block}
   'use strict';
   const $ = id => document.getElementById(id), now = () => Date.now();
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  let session = R.newId('s'), since = Date.now() - R.SESSION, lastTouch = Date.now();   // (a draft's pad starts clean each session: see R.visibleNotes)
-  const DEFAULTS = {theme: 'paper', page: 'paperback', pt: 11, zoom: 100, typewriter: true, hyphens: true, dashes: true, pad: true, color: 'blue',
+
+  const DEFAULTS = {theme: 'paper', page: 'paperback', pt: 11, zoom: 100, typewriter: true, hyphens: true, dashes: true, lines: 'page', pad: true, color: 'blue',
     auto: [{text: 'cut', color: 'red'}, {text: 'confusing', color: 'blue'}, {text: 'more context', color: 'green'}]};
   let store = null, settings = {...DEFAULTS}, book = null, file = '', views = [], active = null, lastSel = null, composing = false;
 
@@ -1141,17 +1138,44 @@ body.padOn .pad{display:block}
     const box = $('scroll'), b = box.getBoundingClientRect(), c = rectAt(v, s.e);
     if (settings.typewriter) { const d = c.yb - (b.top + b.height * .7); if (Math.abs(d) > 2) box.scrollTop += d; }
     else if (c.yb > b.bottom - 30) box.scrollTop += c.yb - b.bottom + 60; else if (c.y < b.top + 20) box.scrollTop += c.y - b.top - 60;
+    if (box.scrollWidth > box.clientWidth + 1) { const x = v.sheet.getBoundingClientRect().left + c.x; if (x > b.right - 40) box.scrollLeft += x - b.right + b.width * .4; else if (x < b.left + 12) box.scrollLeft += x - b.left - b.width * .3; }   // (zoomed in on the phone)
     held = {top: box.scrollTop, until: performance.now() + 200};
   }
   // Real books' proportions, and type to match. INCH: how many dots an inch of the page takes up on screen at 100%.
   const PAGES = {pocket: {name: 'Pocket', w: 111, h: 178}, paperback: {name: 'Standard paperback', w: 129, h: 198}, large: {name: 'Large paperback', w: 135, h: 216}, hardback: {name: 'Hardback', w: 156, h: 234}, a4: {name: 'A4', w: 210, h: 297}};
   const CAN_PAGE = CSS.supports('column-wrap', 'wrap') && CSS.supports('column-height', '100px'), BETWEEN = 34, INCH = 144, geo = {lh: 31, paged: false, pageH: 0, headH: 0};
+  // Pinching on the phone. z: 1 is the page's width fitted to the screen, which it snaps to and never goes below. With
+  // lines the width of the page, zooming in keeps the line breaks and you slide sideways; with lines the width of the
+  // screen, they're wrapped again to fit. The page is only stretched while the fingers are down, and set properly after.
+  const pinch = {z: 1, now: null, MAX: 3, SNAP: 1.15};
+  function pinchStart(e) {
+    if (!store || !store.phone || !book || e.touches.length !== 2) return;
+    e.preventDefault(); if (settings.pad && settings.lines === 'page') { hint('Close the pad to zoom.'); return; }
+    const [a, b] = e.touches, box = $('scroll'), r = box.getBoundingClientRect(), x = (a.clientX + b.clientX) / 2, y = (a.clientY + b.clientY) / 2;
+    const v = views.find(q => { const s = q.el.getBoundingClientRect(); return y >= s.top && y <= s.bottom; }), off = v ? offsetAt(v, x, y) : null;
+    pinch.now = {d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1, x, y, fx: x, fy: y, k: 1, v, off, cx: box.scrollLeft + x - r.left, cy: box.scrollTop + y - r.top}; held = null;
+    $('paper').style.transformOrigin = `${pinch.now.cx}px ${pinch.now.cy}px`;
+  }
+  function pinchMove(e) {
+    const g = pinch.now; if (!g || e.touches.length < 2) return; e.preventDefault();
+    const [a, b] = e.touches; g.fx = (a.clientX + b.clientX) / 2; g.fy = (a.clientY + b.clientY) / 2;
+    g.k = Math.min(pinch.MAX, Math.max(.9, pinch.z * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / g.d)) / pinch.z;
+    $('paper').style.transform = `translate(${g.fx - g.x}px,${g.fy - g.y}px) scale(${g.k})`;
+  }
+  function pinchEnd(e) {
+    const g = pinch.now; if (!g || e.touches.length > 1) return; pinch.now = null;
+    const was = pinch.z, z = was * g.k, box = $('scroll'), r = box.getBoundingClientRect(); pinch.z = z < pinch.SNAP ? 1 : z; $('paper').style.transform = '';
+    measure(); const k = pinch.z / was; box.scrollLeft = g.cx * k - (g.fx - r.left); box.scrollTop = g.cy * k - (g.fy - r.top);
+    if (g.off != null) box.scrollTop += rectAt(g.v, g.off).y - g.fy;   // (the words under the fingers stay under them)
+    if (pinch.z === 1 && (was !== 1 || g.k !== 1)) hint('Page width', 900);
+  }
+  function fitPage() { if (pinch.z !== 1) { pinch.z = 1; measure(); } }
   function pageShape(H) {
     const st = document.documentElement.style, set = (k, n) => st.setProperty('--' + k, n + 'px'), paged = CAN_PAGE && !(store && store.phone) && innerWidth > 720, p = PAGES[settings.page];
     // (on a phone, a whole page's width is fitted to the screen, type and all, so a line holds as many words as in the
     // book. A page never gets wider than there's room for)
     const phone = !!(store && store.phone), small = 72 * 18 / 11;
-    let inch = paged ? INCH * settings.zoom / 100 : phone ? Math.min(small, innerWidth * 25.4 / p.w) : small * settings.zoom / 100, most;
+    let inch = paged ? INCH * settings.zoom / 100 : phone ? Math.min(small, innerWidth * 25.4 / p.w) * pinch.z : small * settings.zoom / 100, most;
     if (paged) { const room = $('scroll').clientWidth - 40 - (settings.pad ? 308 : 0); most = Math.max(320, room) * 25.4 / p.w; inch = Math.min(inch, most); geo.full = inch === most; } else geo.full = false;
     const size = settings.pt / 72 * inch, lh = Math.round(size * (paged ? 1.4 : phone ? 1.45 : 1.6)); geo.paged = paged; geo.lh = lh;
     document.body.classList.toggle('paged', paged); set('size', size.toFixed(2)); set('lh', lh); let first = 215;
@@ -1160,6 +1184,7 @@ body.padOn .pad{display:block}
       geo.pageH = h; geo.top = top; set('pageW', w); set('pageH', h); set('top', top); set('foot', h - top - text); set('textH', text); set('side', Math.round(w * .103)); set('between', BETWEEN);
       first = top + 7 * lh;
     } else for (const k of ['pageW', 'pageH', 'side', 'top', 'foot']) st.removeProperty('--' + k);
+    const wide = phone && pinch.z > 1 && settings.lines === 'page'; st.setProperty('--pz', wide ? pinch.z : 1); document.body.classList.toggle('zoomed', wide);
     if (phone) set('leafH', Math.round(p.h / 25.4 * inch)); else st.removeProperty('--leafH');
     st.setProperty('--above', (store && store.phone ? 0 : Math.max(40, Math.round(H * .7 - first))) + 'px');   // (a phone has no room to spare above the first page)
   }
@@ -1227,7 +1252,7 @@ body.padOn .pad{display:block}
       else for (let i = Math.floor(t.top / step); i <= Math.floor(z.bottom / step); i++) bar(Math.max(t.top, i * step + geo.top), Math.min(z.bottom, i * step + geo.pageH - geo.top));   // (not across the gap between pages)
       if (b.open) line(b.freeze);
     }
-    const notes = R.visibleNotes(ch, session, since);
+    const notes = R.visibleNotes(ch);
     if (settings.pad) {
       const at = {}, w = v.sheet.clientWidth;
       for (const n of [...notes].sort((a, b) => a.s - b.s)) {
@@ -1248,7 +1273,7 @@ body.padOn .pad{display:block}
     for (const n of notes) {
       let box = have.get(n.id); have.delete(n.id);
       if (!box) { box = noteBox(v, n); v.pad.append(box); }
-      const t = box.querySelector('textarea'), can = R.canChangeNote(v.ch, n, session, since);
+      const t = box.querySelector('textarea'), can = R.canChangeNote(v.ch, n);
       box.className = 'note ' + n.color + (can ? '' : ' fixed'); t.readOnly = !can; box.querySelector('.grip').hidden = !can;
       if (t.value !== n.text) t.value = n.text;
       t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px';
@@ -1280,7 +1305,7 @@ body.padOn .pad{display:block}
       };
     };
     t.oninput = () => {
-      const k = cur(); if (!k || !R.canChangeNote(v.ch, k, session, since)) return;
+      const k = cur(); if (!k || !R.canChangeNote(v.ch, k)) return;
       const lim = R.noteLimit(v.ch, k), cut = R.clipWords(t.value, lim);
       if (cut !== t.value) { const over = R.noteWords(t.value) > lim; t.value = cut; if (over) hint(`Notes here are ${lim} words at most.`); }
       k.text = t.value; changed(); decorate(v);
@@ -1288,7 +1313,7 @@ body.padOn .pad{display:block}
     t.onkeydown = e => { if (e.key === 'Escape') t.blur(); };
     const glow = on => { if (!HL) return; HL['n-on'].clear(); const k = on && cur(); if (k && k.e > k.s) HL['n-on'].add(rangeOf(v, k.s, k.e)); const d = v.over.querySelector(`[data-n="${n.id}"]`); if (d) d.classList.toggle('on', on); };
     t.onfocus = () => { setActive(v); glow(true); }; box.onmouseenter = () => glow(true); box.onmouseleave = () => { if (document.activeElement !== t) glow(false); };
-    t.onblur = () => { glow(false); const k = cur(); if (k && !k.text.trim() && R.canChangeNote(v.ch, k, session, since)) drop(); };
+    t.onblur = () => { glow(false); const k = cur(); if (k && !k.text.trim() && R.canChangeNote(v.ch, k)) drop(); };
     box.append(grip, t); return box;
   }
   function wordAt(v, off) {   // the word at a place, or the last one before it on the same line
@@ -1303,7 +1328,7 @@ body.padOn .pad{display:block}
     return n && v.body.contains(n) ? offsetOf(v, n, o) : null;
   }
   function addNote(v, s, e, text, color) {
-    const r = R.addNote(v.ch, {id: R.newId('n'), s, e, text, color: color || settings.color}, session);
+    const r = R.addNote(v.ch, {id: R.newId('n'), s, e, text, color: color || settings.color});
     if (!r.ok) { hint(r.msg); return; }
     changed();
     if (text) { if (!settings.pad) hint('Noted: ' + text); decorate(v); return; }
@@ -1341,7 +1366,7 @@ body.padOn .pad{display:block}
     if (sel && sel.e > sel.s) items.push('-', {label: 'Copy', run: () => document.execCommand('copy')});
     menu(x, y, items);
   }
-  function togglePad(on) { settings.pad = on; document.body.classList.toggle('padOn', on); $('padBtn').classList.toggle('on', on); saveSettings(); measure(); }
+  function togglePad(on) { if (on) fitPage(); settings.pad = on; document.body.classList.toggle('padOn', on); $('padBtn').classList.toggle('on', on); saveSettings(); measure(); }
 
   /* ---------- chapters on the page ---------- */
   function makeView(ch, old) {
@@ -1453,8 +1478,8 @@ body.padOn .pad{display:block}
   function drawBar() {
     if (!active) return;
     const ch = active.ch, box = $('modes'); box.replaceChildren();
-    for (const m of R.MODES) {
-      const b = el('button', m === ch.mode ? 'on' : '', R.NAMES[m]); b.setAttribute('aria-pressed', m === ch.mode); b.onclick = () => switchMenu(m, b); box.append(b);
+    for (const m of ch.mode === 'draft' ? ['draft', 'review'] : R.MODES) {   // (in Draft the editor is one button; its three modes show once you're in it)
+      const b = el('button', m === ch.mode ? 'on' : '', ch.mode === 'draft' && m !== 'draft' ? 'Editor' : R.NAMES[m]); b.setAttribute('aria-pressed', m === ch.mode); b.onclick = () => switchMenu(m, b); box.append(b);
       if (m === 'draft') box.append(el('i'));
     }
     drawWait(); drawAllow();
@@ -1540,7 +1565,7 @@ body.padOn .pad{display:block}
   function loadSettings(raw) {
     let s = {}; try { s = JSON.parse(raw || '{}') || {}; } catch (e) {}
     settings = {...DEFAULTS}; for (const k in DEFAULTS) if (typeof s[k] === typeof DEFAULTS[k]) settings[k] = s[k];
-    settings.pt = Math.min(18, Math.max(8, +settings.pt || 11)); settings.zoom = Math.min(200, Math.max(50, +settings.zoom || 100)); if (!PAGES[settings.page]) settings.page = 'paperback'; if (!R.COLORS.includes(settings.color)) settings.color = 'blue';
+    settings.pt = Math.min(18, Math.max(8, +settings.pt || 11)); settings.zoom = Math.min(200, Math.max(50, +settings.zoom || 100)); if (!PAGES[settings.page]) settings.page = 'paperback'; if (settings.lines !== 'screen') settings.lines = 'page'; if (!R.COLORS.includes(settings.color)) settings.color = 'blue';
     settings.auto = (Array.isArray(settings.auto) ? settings.auto : DEFAULTS.auto).filter(a => a && typeof a.text === 'string').slice(0, 20).map(a => ({text: a.text.slice(0, 60), color: R.COLORS.includes(a.color) ? a.color : 'blue'}));
   }
   function pick(options, value, on) { const s = el('select'); for (const [k, t] of options) { const o = el('option', '', t); o.value = k; s.append(o); } s.value = value; s.onchange = () => on(s.value); return s; }
@@ -1550,7 +1575,7 @@ body.padOn .pad{display:block}
       const tick = k => { const i = el('input'); i.type = 'checkbox'; i.checked = settings[k]; i.onchange = () => { settings[k] = i.checked; upd(); }; return i; };
       box.append(el('h2', '', 'Settings'), line('Paper', pick([['paper', 'Book'], ['sepia', 'Old book'], ['night', 'Night']], settings.theme, x => { settings.theme = x; upd(); })),
         ...(store.phone ? [] : [line('Page size', pick(Object.entries(PAGES).map(([k, p]) => [k, `${p.name} (${p.w} × ${p.h} mm)`]), settings.page, x => { settings.page = x; upd(); }))]),
-        line('Text size', pick([9, 10, 10.5, 11, 11.5, 12, 13, 14, 16].map(n => [n, n + ' pt' + (n === 11 ? ' (usual for a book)' : '')]), settings.pt, x => { settings.pt = +x; upd(); })), line('Typewriter scrolling', tick('typewriter')), line('Split long words at the end of a line', tick('hyphens')), line('Turn -- into a dash', tick('dashes')), el('h3', '', 'Auto-notes'));
+        line('Text size', pick([9, 10, 10.5, 11, 11.5, 12, 13, 14, 16].map(n => [n, n + ' pt' + (n === 11 ? ' (usual for a book)' : '')]), settings.pt, x => { settings.pt = +x; upd(); })), ...(store.phone ? [line('Line length', pick([['page', 'Page width'], ['screen', 'Screen width']], settings.lines, x => { settings.lines = x; upd(); }))] : []), line('Typewriter scrolling', tick('typewriter')), line('Split long words at the end of a line', tick('hyphens')), line('Turn -- into a dash', tick('dashes')), el('h3', '', 'Auto-notes'));
       if (store.phone) box.append(el('p', '', 'These come from the laptop: ' + (settings.auto.map(a => a.text).join(', ') || 'none') + '.'));
       else {
         box.append(el('p', '', 'The ready-made notes you get by right-clicking. Draft notes can be 6 words at most, Review notes 15.'));
@@ -1599,10 +1624,6 @@ body.padOn .pad{display:block}
   document.addEventListener('selectionchange', () => { const v = views.find(v => { const s = getSelection(); return s.rangeCount && v.body.contains(s.anchorNode); }); if (v) { const s = getSel(v); if (s) { lastSel = {v, ...s}; if (v === active) drawAllow(); } } });
   document.addEventListener('pointerdown', e => { if (!$('menu').contains(e.target)) closeMenu(); if (!$('nav').contains(e.target) && !$('navBtn').contains(e.target) && !$('menu').contains(e.target)) $('nav').classList.remove('open'); }, true);
   document.addEventListener('contextmenu', () => { noteAt = null; }, true);
-  for (const k of ['pointerdown', 'keydown']) document.addEventListener(k, () => {   // (left open and come back to after 4 hours or more: a new session)
-    const t = now(), away = t - lastTouch; lastTouch = t; if (away < R.SESSION) return;
-    session = R.newId('s'); since = t - R.SESSION; views.forEach(decorate);
-  }, true);
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') closeMenu();
     if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[-_=+0]$/.test(e.key)) { e.preventDefault(); if (book) zoom(e.key === '0' ? 0 : /[=+]/.test(e.key) ? 1 : -1); }
@@ -1614,7 +1635,8 @@ body.padOn .pad{display:block}
   $('scroll').addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = setTimeout(() => {   // the chapter you've scrolled to is the one the bar is about
     if (!active || document.activeElement === active.body && !closed(active.ch)) return;
     const mid = innerHeight / 2, v = views.find(v => { const r = v.el.getBoundingClientRect(); return r.top <= mid && r.bottom >= mid; }); if (v) setActive(v); }, 120); }, {passive: true});
-  addEventListener('gesturestart', e => e.preventDefault(), {passive: false});   // (iPhone: a pinch doesn't zoom the page; the text size is in Settings)
+  addEventListener('gesturestart', e => e.preventDefault(), {passive: false});   // (iPhone: Safari's own zoom stays off, as the pinch is Longhand's: see pinch)
+  $('scroll').addEventListener('touchstart', pinchStart, {passive: false}); $('scroll').addEventListener('touchmove', pinchMove, {passive: false}); for (const k of ['touchend', 'touchcancel']) $('scroll').addEventListener(k, pinchEnd);
   for (const k of ['focusin', 'focusout']) document.addEventListener(k, () => { if (store && store.phone) for (const ms of [0, 350]) setTimeout(measure, ms); });   // (the phone's keyboard coming and going)
   addEventListener('resize', measure); if (window.visualViewport) { visualViewport.addEventListener('resize', measure); visualViewport.addEventListener('scroll', measure); }
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else tick(); });
@@ -1623,7 +1645,7 @@ body.padOn .pad{display:block}
 
   async function start(s) { store = s;
     loadSettings(await s.getSettings()); applySettings(); await shelf(); }
-  window.LH = {start, flush, takeIn, noteChoices, noteChosen, redoChosen, hint, dialog, el, shelf, get file() { return file; }, get dirty() { return dirty; }, get book() { return book; }, get settings() { return settings; },
+  window.LH = {start, flush, takeIn, noteChoices, noteChosen, redoChosen, redraw: () => drawBar(), hint, dialog, el, shelf, get file() { return file; }, get dirty() { return dirty; }, get book() { return book; }, get settings() { return settings; },
     setAuto(a) { loadSettings(JSON.stringify({...settings, auto: a})); }, sync(text) {   // (on the phone the circle says it, and words are kept for when something's wrong)
       if (!store || !store.phone) { $('phoneSays').textContent = text; const bad = /not/.test(text); $('sync').textContent = bad ? text : ''; if (!bad) $('sync').title = ''; return; }   // (on the laptop: over the Save button, and in the bar only if it isn't working)
       const fine = text === 'Saved' || text === 'Sending…'; saveSays(text === 'Saved' && !dirty, !fine); $('sync').textContent = fine ? '' : text; }};
