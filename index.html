@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-b9W+9kSxZL7w0lulxP9D63dB8faklEoOIod20Y8BMSc=' 'sha256-n65qa0bnaiLKnAgiVmsjrzZ2kYfWbZOknnXBmMuB21Y=' 'sha256-yCL05UlHCoYaAZWBcDnkm5u19dFsfOyXu2/YV5f+oYg=' 'sha256-sRl5hoW6tOKQhDAlw78PafftuaZUim68SySD89d1BWg='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tAKYYg2KyhbVXb6ZYCXTPuy77LhWic0Pk8gtKDIcP8I=' 'sha256-GHNJHeyBp+CRNfOpfghZt0jwDdvC5/TMuisuYplPdaY=' 'sha256-16HdNrk9RabpF8hvJ/SgWOdbrD60vIB35WkmVGNlz+c=' 'sha256-sRl5hoW6tOKQhDAlw78PafftuaZUim68SySD89d1BWg='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Longhand">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="apple-touch-icon" href="icon.png">
+<meta name="longhand-version" content="d25829fe2203">
 <title>Longhand</title>
 <style>/* Longhand. A dark surround and a paper page, with very little else. The look follows NEO (MIT licence, (c) 2026 Hugh Howey). */
 :root{color-scheme:dark;--bg:#191919;--pane:#202020;--line:#2c2c2c;--text:#ddd;--muted:#8a8a8a;--accent:#c9a86a;
@@ -104,6 +105,7 @@ body.oldOn #scroll{left:min(38vw,560px)}
 .oldHead select{font:inherit;color:var(--headc);background:none;border:0;letter-spacing:1.5px;text-transform:uppercase}
 .oldHead select option{color:#ddd;background:#202020}
 .oldHead button{font-size:18px;color:var(--headc)}
+body.whole .body,body.whole #oldText{hyphens:manual;-webkit-hyphens:manual}
 #oldText{padding:24px 44px 80px;font-family:var(--serif);font-size:calc(var(--size)*.9);line-height:1.45;text-align:justify;hyphens:auto;-webkit-hyphens:auto}
 #oldText p{white-space:pre-wrap;overflow-wrap:break-word;text-indent:1.5em;min-height:1.45em}
 #oldText p:first-child{text-indent:0}
@@ -322,6 +324,17 @@ body.padOn .pad{display:block}
     return out;
   }
   const count = (text, from, to) => words(text, from, to).length;
+  // Hyphens that become dashes as you type, much as in Word. 'at' is just after the character typed. The change to make, or null:
+  //   word--word: — (long)     word -- word, or word - word: – (short, as British books set it)     1914--18: – (a range)
+  //   A third hyphen makes a short dash long, and adds nothing to a long one. Ctrl + Z straight after gives the hyphens back.
+  function dash(text, at) {
+    const c = text[at - 1], b = text[at - 2] || '', a = text[at - 3] || '\n', z = text[at - 4] || '\n';
+    if (c === '-' && b === '—') return {at: at - 1, del: 1, ins: ''};
+    if (c === '-' && b === '–') return {at: at - 2, del: 2, ins: '—'};
+    if (c === '-' && b === '-' && a !== '-') return {at: at - 2, del: 2, ins: /\d/.test(a) || a === ' ' && /\S/.test(z) ? '–' : '—'};
+    if (c === ' ' && b === '-' && a === ' ' && /[^\s\-–—]/.test(z)) return {at: at - 2, del: 2, ins: '– '};
+    return null;
+  }
   function liveStart(text, from = 0, to = text.length) {   // where the last 50 words begin
     const w = words(text, from, to);
     return w.length <= LIVE ? from : w[w.length - LIVE][0];
@@ -675,7 +688,7 @@ body.padOn .pad{display:block}
     return {book: {...mine, title: f('title'), author: f('author'), chapters: chapters.length ? chapters : [newChapter()]}, copies};
   }
 
-  const api = {MIN, HOUR, DAY, LIVE, NEW_MAX, NEW_SPAN, NOTE, MODES, COLORS, NAMES, WHY, words, count, liveStart, splice, mapRange, mapMarks,
+  const api = {MIN, HOUR, DAY, LIVE, NEW_MAX, NEW_SPAN, NOTE, MODES, COLORS, NAMES, WHY, words, count, dash, liveStart, splice, mapRange, mapMarks,
     delay, target, request, cancel, draftNo, waiting, finishDraft, askRedraft, openBlock, finishAddition, settle, newIn, check, apply, undo, canFormat, format,
     noteStage, noteWords, addNote, visibleNotes, canChangeNote, noteLimit, clipWords, newId, newChapter, newBook, cleanBook, mergeBooks};
   if (typeof module !== 'undefined') module.exports = api; else root.R = api;
@@ -853,7 +866,19 @@ body.padOn .pad{display:block}
     poll();
   }
   document.addEventListener('visibilitychange', () => { if (!token) return; if (document.hidden) LH.flush().then(push); else poll(); });
+  // Is there a newer Longhand? Asked on opening, and on coming back to it with no book open. Never with words still to send.
+  async function newer() {
+    const mine = document.querySelector('meta[name="longhand-version"]'); if (!mine) return false;
+    try {
+      const stop = new AbortController(), t = setTimeout(() => stop.abort(), 3000), r = await fetch('version.txt?' + Date.now(), {cache: 'no-store', credentials: 'omit', signal: stop.signal}), v = r.ok ? (await r.text()).trim() : ''; clearTimeout(t);
+      const last = JSON.parse(sessionStorage.getItem('longhand.tried') || '{}');
+      if (!/^[0-9a-f]{12}$/.test(v) || v === mine.content || last.v === v && Date.now() - last.at < 3e5) return false;   // (GitHub can take a few minutes to hand out the new page: not round and round meanwhile)
+      sessionStorage.setItem('longhand.tried', JSON.stringify({v, at: Date.now()})); location.replace('./?v=' + v); return true;
+    } catch (e) { return false; }   // (no signal: carry on with this one)
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !open && !gate && (!cur || cur.sent)) newer(); });
   window.LH_PHONE = {async begin() {
+    if (await newer()) return;
     cfg = get(CFG);
     if (!cfg || !cfg.box) { setUp(); return; }
     if (cfg.dev) try { token = await unseal(await ownKey('device', false), cfg.dev); } catch (e) { token = ''; }
@@ -868,7 +893,7 @@ body.padOn .pad{display:block}
   const $ = id => document.getElementById(id), now = () => Date.now();
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const session = R.newId('s');   // (one run of the app: a draft's pad starts clean each time)
-  const DEFAULTS = {theme: 'paper', page: 'paperback', pt: 11, zoom: 100, typewriter: true, pad: true, color: 'blue',
+  const DEFAULTS = {theme: 'paper', page: 'paperback', pt: 11, zoom: 100, typewriter: true, hyphens: true, dashes: true, pad: true, color: 'blue',
     auto: [{text: 'cut', color: 'red'}, {text: 'confusing', color: 'blue'}, {text: 'more context', color: 'green'}]};
   let store = null, settings = {...DEFAULTS}, book = null, file = '', views = [], active = null, lastSel = null, composing = false;
 
@@ -1081,6 +1106,8 @@ body.padOn .pad{display:block}
     if (!r.ok) { render(v); setSel(v, Math.min(op.at + op.del, old.length)); refuse(r); decorate(v); return; }
     remember(v, op, r.undo); v.ch.marks = got.marks;
     if (got.odd) { render(v); setSel(v, caret); }
+    const d = settings.dashes && !op.del && op.ins.length === 1 && R.dash(v.ch.text, op.at + 1);
+    if (d && R.check(v.ch, d).ok) doOp(v, d);   // (a step of its own, so undoing it gives the hyphens back)
     told(v, r);
   }
   function undo(v) {
@@ -1490,7 +1517,7 @@ body.padOn .pad{display:block}
   let setT = 0;
   function saveSettings() { clearTimeout(setT); setT = setTimeout(() => { if (store && store.putSettings) store.putSettings(JSON.stringify(settings)); }, 300); }
   function applySettings() {
-    const c = document.body.classList; c.toggle('night', settings.theme === 'night'); c.toggle('sepia', settings.theme === 'sepia'); c.toggle('typewriter', settings.typewriter); c.toggle('padOn', settings.pad);
+    const c = document.body.classList; c.toggle('night', settings.theme === 'night'); c.toggle('sepia', settings.theme === 'sepia'); c.toggle('typewriter', settings.typewriter); c.toggle('whole', !settings.hyphens); c.toggle('padOn', settings.pad);
     $('padBtn').classList.toggle('on', settings.pad); measure();
   }
   function loadSettings(raw) {
@@ -1503,10 +1530,10 @@ body.padOn .pad{display:block}
   function settingsBox() {
     dialog((box, close) => {
       const line = (text, c) => { const l = el('label'); l.append(el('span', '', text), c); return l; }, upd = () => { applySettings(); saveSettings(); };
-      const tw = el('input'); tw.type = 'checkbox'; tw.checked = settings.typewriter; tw.onchange = () => { settings.typewriter = tw.checked; upd(); };
+      const tick = k => { const i = el('input'); i.type = 'checkbox'; i.checked = settings[k]; i.onchange = () => { settings[k] = i.checked; upd(); }; return i; };
       box.append(el('h2', '', 'Settings'), line('Paper', pick([['paper', 'Book'], ['sepia', 'Old book'], ['night', 'Night']], settings.theme, x => { settings.theme = x; upd(); })),
         ...(store.phone ? [] : [line('Page size', pick(Object.entries(PAGES).map(([k, p]) => [k, `${p.name} (${p.w} × ${p.h} mm)`]), settings.page, x => { settings.page = x; upd(); }))]),
-        line('Text size', pick([9, 10, 10.5, 11, 11.5, 12, 13, 14, 16].map(n => [n, n + ' pt' + (n === 11 ? ' (usual for a book)' : '')]), settings.pt, x => { settings.pt = +x; upd(); })), line('Typewriter scrolling', tw), el('h3', '', 'Auto-notes'));
+        line('Text size', pick([9, 10, 10.5, 11, 11.5, 12, 13, 14, 16].map(n => [n, n + ' pt' + (n === 11 ? ' (usual for a book)' : '')]), settings.pt, x => { settings.pt = +x; upd(); })), line('Typewriter scrolling', tick('typewriter')), line('Split long words at the end of a line', tick('hyphens')), line('Turn -- into a dash', tick('dashes')), el('h3', '', 'Auto-notes'));
       if (store.phone) box.append(el('p', '', 'These come from the laptop: ' + (settings.auto.map(a => a.text).join(', ') || 'none') + '.'));
       else {
         box.append(el('p', '', 'The ready-made notes you get by right-clicking. Draft notes can be 6 words at most, Review notes 15.'));
@@ -1584,7 +1611,7 @@ body.padOn .pad{display:block}
     const api = window.pywebview.api, call = async (name, ...a) => { const r = await api[name](...a); if (r && r.error) throw new Error(r.error); return r; };
     const s = {nativeMenu: true, list: () => call('list_books'), read: async f => (await call('read_book', f)).text, write: (f, t) => call('write_book', f, t).then(() => { soon(); }), create: async (title, t) => (await call('new_book', title, t)).file,
       keep: f => call('keep', f), remove: f => call('delete_book', f), getSettings: async () => (await call('get_settings')).text, putSettings: t => call('put_settings', t), exportDocx: async f => (await call('export_docx', f)).path,
-      about: async p => { const i = await call('about'); p.textContent = `Kept in ${i.library}. ${i.phone ? 'Phone sync is on.' : 'Phone sync isn’t set up yet: see Phone\\SETUP.md.'} `; const b = el('button', 'quiet', 'Open the folder'); b.onclick = () => call('show_library'); p.append(b); }};
+      about: async p => { const i = await call('about'); p.textContent = `Kept in ${i.library}. ${i.phone ? 'Phone sync is on.' : 'Phone sync isn’t set up yet: see Phone\\SETUP.md.'} ${i.page ? i.page + ' ' : ''}`; const b = el('button', 'quiet', 'Open the folder'); b.onclick = () => call('show_library'); p.append(b); }};
     // Phone sync: bring the phone's changes in, then send ours up. Every half minute, and soon after each save.
     let t = 0, busy = false;
     const soon = () => { clearTimeout(t); t = setTimeout(sync, 15000); };
