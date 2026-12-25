@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UW0mhZrSWgc1cmWfYrAVHMfoGC2Ckn3NSIx5UEuQTzE=' 'sha256-GHNJHeyBp+CRNfOpfghZt0jwDdvC5/TMuisuYplPdaY=' 'sha256-3rH6pAGZOTe3KUHMZh8wtJIZFoYRHhXpKgDCmzuNaXc=' 'sha256-sRl5hoW6tOKQhDAlw78PafftuaZUim68SySD89d1BWg='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7EhLHPenDZsPtTvy+ddbHAHN6Exy1KGu4kqnz5yafEA=' 'sha256-GHNJHeyBp+CRNfOpfghZt0jwDdvC5/TMuisuYplPdaY=' 'sha256-b/iMsDG4MQKn1gtif7Efwxkpm7rS/6PNaa43hDfn81I=' 'sha256-sRl5hoW6tOKQhDAlw78PafftuaZUim68SySD89d1BWg='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Longhand">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="apple-touch-icon" href="icon.png">
-<meta name="longhand-version" content="137093790b2e">
+<meta name="longhand-version" content="d779c5862256">
 <title>Longhand</title>
 <style>/* Longhand. A dark surround and a paper page, with very little else. The look follows NEO (MIT licence, (c) 2026 Hugh Howey). */
 :root{color-scheme:dark;--bg:#191919;--pane:#202020;--line:#2c2c2c;--text:#ddd;--muted:#8a8a8a;--accent:#c9a86a;
@@ -90,7 +90,7 @@ body.paged .shut{padding-top:calc(var(--headH) + 40px)}
 .dot{position:absolute;width:9px;height:9px;border-radius:50%;pointer-events:auto;cursor:pointer;padding:0}
 .dot::after{content:'';position:absolute;inset:-6px}
 .dot.on{box-shadow:0 0 0 3px rgba(201,168,106,.5)}
-.dot.blue{background:var(--blue)}.dot.red{background:var(--red)}.dot.green{background:var(--green)}
+.dot.blue{background:var(--blue)}.dot.red{background:var(--red)}.dot.green{background:var(--green)}.dot.gone{background:none;border:1.5px solid #8a8478}
 
 /* a chapter that's waiting: nothing of it shows */
 .locked .body,.locked .over{display:none}
@@ -131,6 +131,12 @@ body.padOn .pad{display:block}
 .note textarea{display:block;width:100%;resize:none;overflow:hidden;border:0;outline:0;background:none;font:14px/1.4 "Segoe UI",-apple-system,sans-serif;padding:0 7px 6px}
 .note.blue textarea{color:var(--pblue)}.note.red textarea{color:var(--pred)}.note.green textarea{color:var(--pgreen)}
 .note.fixed textarea{cursor:default}
+.goneBtn{font:italic 13px/1.4 "Segoe UI",-apple-system,sans-serif;color:#9a958b;padding:0 7px 6px;cursor:pointer;text-align:left}
+.goneBtn::after{content:' ›'}.goneBtn[aria-expanded=true]::after{content:' ⌄'}
+.goneBtn:hover{color:#c9c4b8}
+.was{font:13px/1.5 var(--serif);color:#b9b4a9;padding:0 9px 9px;max-height:260px;overflow-y:auto;white-space:pre-wrap;overflow-wrap:break-word;user-select:text;-webkit-user-select:text}
+.note.open{border-color:#3c3c3c;background:var(--pane);z-index:4}.note.open .grip{opacity:1;height:22px}.note.open .grip button{display:block}
+#oldText .goneBtn{padding:0}#oldText .was{color:inherit;padding:2px 0 0;user-select:none;-webkit-user-select:none}#oldText .said.gone{color:#9a958b}
 
 /* chapters, on the left */
 #navEdge{position:fixed;left:0;top:0;bottom:var(--barH);width:14px;z-index:60}
@@ -304,16 +310,17 @@ body.padOn .pad{display:block}
 //                                                          (kind: '' | 'save': this draft is finished | 'redraft')
 //   drafts   the earlier drafts, never changed again: [{text, marks, notes, at}]. The one being worked on comes after them.
 //   redraft  (draft) this one was started on a blank page, with the draft before it alongside
-//   freeze   (draft) everything before this place is frozen; it only ever moves forward
+//   freeze   (draft) nothing can be written before this place, only deleted; no word that's frozen ever opens again
 //   fresh    [[start, end]]: words typed while editing, counted against the 40-in-80 allowance
 //   blocks   additions: [{id, s, e, freeze, open, ready}]. open: still being written. Then locked until 'ready'.
-//   notes    [{id, s, e, text, color, stage, x, dy}]
+//   notes    [{id, s, e, text, color, stage, x, dy, gone}]. gone: only on a "deleted text" note, the words that were there
 // Times are ordinary clock times (ms) kept in the chapter itself, so a wait carries on while the app is closed.
 (function (root) {
   'use strict';
   const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
   const LIVE = 50;                    // words that stay open behind you in a draft (and in an addition)
   const NEW_MAX = 40, NEW_SPAN = 80;  // editing: at most this many new words in any stretch this long
+  const CHUNK = 3;                    // (draft) this many words deleted in one go from the open part leave a note too
   const NOTE = {draft: {words: 6, max: 4}, review: {words: 15, max: 8}}, NOTE_SPAN = 200;
   const ORDER = ['review', 'edit', 'add'], MODES = ['draft', ...ORDER], COLORS = ['blue', 'red', 'green'];
   const NAMES = {draft: 'Draft', review: 'Review', edit: 'Edit', add: 'Add'};
@@ -439,6 +446,7 @@ body.padOn .pad{display:block}
     budget: 'That’s over 40 new words in 80. Longer passages belong in Add.',
     one: 'One addition at a time. Finish the one you’re writing first.',
   };
+  const FROZEN = 'Frozen: you can delete here, but only write in the last 50 words.';
   const no = why => ({ok: false, why, msg: WHY[why]});
 
   // How many of the words around [from, to] are new: the most in any 80-word stretch that takes in a new word there.
@@ -474,8 +482,9 @@ body.padOn .pad{display:block}
     }).filter(b => b.e > b.s);
 
     if (ch.mode === 'draft') {
-      if (op.at < ch.freeze) return no('frozen');
-      return {ok: true, kind: 'draft', text, freeze: Math.max(ch.freeze, liveStart(text)), fresh: [], blocks: moveBlocks(null)};
+      if (op.at < ch.freeze && op.ins) return {...no('frozen'), msg: FROZEN};
+      const line = end <= ch.freeze ? ch.freeze - op.del : Math.min(ch.freeze, op.at);   // (deleting is free anywhere. The words after the line stay the open ones)
+      return {ok: true, kind: 'draft', text, freeze: Math.max(op.at < ch.freeze ? line : ch.freeze, liveStart(text)), fresh: [], blocks: moveBlocks(null)};
     }
 
     // edit and add
@@ -512,22 +521,36 @@ body.padOn .pad{display:block}
   }
   const check = attempt;
 
+  // Deleting in Draft leaves a "deleted text" note holding the words: always in the frozen part, and in the open part when
+  // several words go at once (not for each backspace). Deleting on from there adds to the same note.
+  function goneNote(ch, op) {
+    if (ch.mode !== 'draft' || !op.del) return null;
+    const end = op.at + op.del, out = ch.text.slice(op.at, end), frozen = op.at < ch.freeze;
+    const near = ch.notes.filter(n => n.gone && n.s >= op.at && n.s <= end).sort((a, b) => a.s - b.s);
+    if (!(frozen ? out.trim() || near.length : count(out) >= CHUNK)) return null;
+    let gone = '', p = op.at; for (const n of near) { gone += ch.text.slice(p, n.s) + n.gone; p = n.s; }
+    const {id, x, dy} = near[0] || {id: newId('n'), x: 0, dy: 0};
+    return {was: near, note: {id, s: op.at, e: op.at, text: 'deleted text', color: 'blue', stage: 'draft', x, dy, gone: gone + ch.text.slice(p, end)}};
+  }
   function apply(ch, op) {   // do it, if it's allowed. undo: what's needed to take it back
     const r = attempt(ch, op);
     if (!r.ok) return r;
-    r.undo = {op: {at: op.at, del: op.ins.length, ins: ch.text.slice(op.at, op.at + op.del)}, fresh: ch.fresh, blocks: ch.blocks, marks: ch.marks};
-    ch.notes = ch.notes.map(n => { const [s, e] = mapRange([n.s, n.e], op); return {...n, s, e}; });
+    r.undo = {op: {at: op.at, del: op.ins.length, ins: ch.text.slice(op.at, op.at + op.del)}, fresh: ch.fresh, blocks: ch.blocks, marks: ch.marks, freeze: ch.freeze};
+    const g = goneNote(ch, op); if (g) { r.undo.gone = {id: g.note.id, was: g.was}; r.gone = !g.was.length; }
+    ch.notes = ch.notes.filter(n => !g || !g.was.includes(n)).map(n => { const [s, e] = mapRange([n.s, n.e], op); return {...n, s, e}; });
+    if (g) ch.notes.push(g.note);
     ch.marks = mapMarks(ch.marks, op);
     ch.text = r.text; ch.freeze = r.freeze; ch.fresh = r.fresh; ch.blocks = r.blocks;
     return r;
   }
 
-  // Taking a change back: never past the freeze line, and never un-freezing anything.
+  // Taking a change back: never past the freeze line, and never un-freezing anything. (Words deleted from the frozen part can
+  // come back, just as they were.)
   function undo(ch, u) {
     const op = u.op, end = op.at + op.del;
     if (waiting(ch)) return no('waiting');
     if (ch.mode === 'review') return no('review');
-    if (ch.mode === 'draft' && op.at < ch.freeze) return no('frozen');
+    if (ch.mode === 'draft' && op.at < ch.freeze && op.del) return no('frozen');
     for (const b of ch.blocks) if (op.at < b.e && end > b.s || op.at > b.s && op.at < b.e) {
       if (!b.open) return no('locked');
       if (op.at < b.freeze) return no('frozen');
@@ -535,13 +558,14 @@ body.padOn .pad{display:block}
     const redo = {at: op.at, del: op.ins.length, ins: ch.text.slice(op.at, end)};
     const text = splice(ch.text, op), old = new Map(ch.blocks.map(b => [b.id, b]));
     ch.notes = ch.notes.map(n => { const [s, e] = mapRange([n.s, n.e], op); return {...n, s, e}; });
+    if (u.gone) ch.notes = [...ch.notes.filter(n => n.id !== u.gone.id), ...u.gone.was];
     ch.blocks = u.blocks.map(b => {
       const now = old.get(b.id); if (!now) return b;
       const moved = now.freeze + (op.at < now.freeze ? op.ins.length - op.del : 0);
       return {...b, freeze: Math.min(b.e, Math.max(b.freeze, moved))};
     });
     ch.text = text; ch.fresh = u.fresh; ch.marks = u.marks;
-    if (ch.mode === 'draft') ch.freeze = Math.max(ch.freeze, liveStart(text));
+    if (ch.mode === 'draft') ch.freeze = Math.max(op.at < ch.freeze ? ch.freeze + op.ins.length : op.del ? ch.freeze : Math.max(ch.freeze, u.freeze || 0), liveStart(text));
     return {ok: true, redo, text};
   }
 
@@ -579,7 +603,7 @@ body.padOn .pad{display:block}
   const noteWords = t => count(String(t || ''));
   function noteRoom(ch, s, stage) {   // would one more here make too many in some 200 words?
     const lim = NOTE[stage]; if (!lim) return true;
-    const at = ch.notes.filter(n => n.stage === stage).map(n => count(ch.text, 0, n.s)), here = count(ch.text, 0, s);
+    const at = ch.notes.filter(n => n.stage === stage && !n.gone).map(n => count(ch.text, 0, n.s)), here = count(ch.text, 0, s);
     const all = [...at, here].sort((a, b) => a - b);
     for (let i = 0; i + lim.max < all.length; i++) if (all[i] <= here && all[i + lim.max] >= here && all[i + lim.max] - all[i] < NOTE_SPAN) return false;
     return true;
@@ -634,7 +658,7 @@ body.padOn .pad{display:block}
       return {id: id(b.id, 'a'), s, e, freeze: Math.min(e, Math.max(s, at(b.freeze))), open: b.open === true, ready: num(b.ready, 0, 1e14, 0)}; }).filter(b => b.e > b.s);
     const notes = o => arr(o.notes).filter(n => n && typeof n === 'object').map(n => { const [s, e] = range([n.s, n.e]);
       return {id: id(n.id, 'n'), s, e, text: str(n.text, 5000), color: COLORS.includes(n.color) ? n.color : 'blue', stage: ['draft', 'review', 'edit'].includes(n.stage) ? n.stage : 'edit',
-        x: num(n.x, 0, 1, 0), dy: num(n.dy, -400, 400, 0)}; });
+        x: num(n.x, 0, 1, 0), dy: num(n.dy, -400, 400, 0), ...(typeof n.gone === 'string' && n.gone ? {gone: n.gone.slice(0, 5e6)} : {})}; });
     out.notes = notes(c); out.redraft = out.mode === 'draft' && c.redraft === true;
     const p = c.pending;
     if (p && MODES.includes(p.to) && Number.isFinite(p.ready)) {
@@ -1062,7 +1086,7 @@ body.padOn .pad{display:block}
     else { v.undo.push({...u, typed: op.del ? ' ' : op.ins}); if (v.undo.length > 400) v.undo.shift(); }
     v.redo = [];
   }
-  function told(v, r) { if (r.started) hint('This is now an addition: past 50 words it freezes, and when you finish it’s locked for a day.', 6000); after(v); }
+  function told(v, r) { if (r.started) hint('This is now an addition: past 50 words it freezes, and when you finish it’s locked for a day.', 6000); else if (r.gone && !settings.pad) hint('Deleted. The words are kept in a note on the scratch pad.'); after(v); }
   function doOp(v, op) {   // a change made by the app (new paragraphs, pasting, undo...)
     const r = R.apply(v.ch, op);
     if (!r.ok) { refuse(r); return false; }
@@ -1256,10 +1280,10 @@ body.padOn .pad{display:block}
     if (settings.pad) {
       const at = {}, w = v.sheet.clientWidth;
       for (const n of [...notes].sort((a, b) => a.s - b.s)) {
-        light(v, 'n-' + n.color, n.s, n.e);
-        const c = rectAt(v, n.s, n.e > n.s), y = Math.round(c.top), i = at[y] = (at[y] || 0) + 1, d = el('button', 'dot ' + n.color);
+        if (!n.gone) light(v, 'n-' + n.color, n.s, n.e);
+        const c = rectAt(v, n.s, n.e > n.s), y = Math.round(c.top), i = at[y] = (at[y] || 0) + 1, d = el('button', 'dot ' + (n.gone ? 'gone' : n.color));
         d.style.left = w - 14 - i * 13 + 'px'; d.style.top = y + (c.bottom - c.top) / 2 - 4 + 'px'; d.dataset.n = n.id;
-        d.title = n.text; d.onclick = () => { const t = v.pad.querySelector(`[data-id="${n.id}"] textarea`); if (t) t.focus(); }; over.append(d);
+        d.title = n.text; d.onclick = () => { if (n.gone) { showGone(v, n.id); return; } const t = v.pad.querySelector(`[data-id="${n.id}"] textarea`); if (t) t.focus(); }; over.append(d);
       }
       drawPad(v, notes);
     }
@@ -1273,11 +1297,16 @@ body.padOn .pad{display:block}
     for (const n of notes) {
       let box = have.get(n.id); have.delete(n.id);
       if (!box) { box = noteBox(v, n); v.pad.append(box); }
-      const t = box.querySelector('textarea'), can = R.canChangeNote(v.ch, n);
-      box.className = 'note ' + n.color + (can ? '' : ' fixed'); t.readOnly = !can; box.querySelector('.grip').hidden = !can;
-      if (t.value !== n.text) t.value = n.text;
-      t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px';
-      const lim = R.noteLimit(v.ch, n); t.placeholder = lim === Infinity ? 'Note' : `Up to ${lim} words`;
+      const t = box.querySelector('textarea'), can = R.canChangeNote(v.ch, n); box.querySelector('.grip').hidden = !can;
+      if (n.gone) {   // (what was deleted, folded away until it's clicked)
+        const on = goneOpen.has(n.id), q = box.querySelector('.was'); box.className = 'note gone' + (can ? '' : ' fixed') + (on ? ' open' : '');
+        box.querySelector('.goneBtn').setAttribute('aria-expanded', on); q.hidden = !on; if (q.textContent !== n.gone.trim()) q.textContent = n.gone.trim();
+      } else {
+        box.className = 'note ' + n.color + (can ? '' : ' fixed'); t.readOnly = !can;
+        if (t.value !== n.text) t.value = n.text;
+        t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px';
+        const lim = R.noteLimit(v.ch, n); t.placeholder = lim === Infinity ? 'Note' : `Up to ${lim} words`;
+      }
       placed.push({box, h: box.offsetHeight, left: 6 + n.x * Math.max(0, W - box.offsetWidth - 12), top: Math.max(4, rectAt(v, n.s, n.e > n.s).top + n.dy - 8)});
     }
     for (const b of have.values()) b.remove();
@@ -1288,12 +1317,14 @@ body.padOn .pad{display:block}
     if (!notes.length && !em) { em = el('div', 'empty'); v.pad.prepend(em); }
     if (em) { em.hidden = !!notes.length; em.textContent = v.ch.mode === 'draft' ? (store.phone ? 'Tap' : 'Click') + ' beside a line to leave a short note: 6 words at most.' : (store.phone ? 'Tap' : 'Click') + ' beside a line to write a note.'; }
   }
+  const goneOpen = new Set();   // the "deleted text" notes that are unfolded
+  function showGone(v, id) { if (!goneOpen.delete(id)) goneOpen.add(id); decorate(v); }
   function noteBox(v, n) {
     const box = el('div', 'note'), grip = el('div', 'grip'), t = el('textarea'); box.dataset.id = n.id; t.rows = 1; t.spellcheck = true; t.setAttribute('aria-label', 'Note');
     const cur = () => v.ch.notes.find(x => x.id === n.id);
     const drop = () => { v.ch.notes = v.ch.notes.filter(x => x.id !== n.id); changed(); decorate(v); };
-    for (const c of R.COLORS) { const b = el('button', 'c-' + c); b.title = c; b.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); }; b.onclick = () => { const k = cur(); if (k) { k.color = c; settings.color = c; saveSettings(); changed(); decorate(v); } }; grip.append(b); }
-    const x = el('button', 'x', '×'); x.title = 'Delete this note'; x.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); }; x.onclick = drop; grip.append(x);
+    if (!n.gone) for (const c of R.COLORS) { const b = el('button', 'c-' + c); b.title = c; b.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); }; b.onclick = () => { const k = cur(); if (k) { k.color = c; settings.color = c; saveSettings(); changed(); decorate(v); } }; grip.append(b); }
+    const x = el('button', 'x', '×'); x.title = 'Delete this note'; x.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); }; x.onclick = async () => { if (!n.gone || await ask('Delete this note?', 'The deleted words in it go for good.', 'Delete', true)) drop(); }; grip.append(x);
     grip.onpointerdown = e => {   // dragged anywhere on the pad: it still belongs to its line
       const k = cur(), p = drawnY.get(box); if (!k || !p) return;
       e.preventDefault(); grip.setPointerCapture(e.pointerId);
@@ -1304,6 +1335,10 @@ body.padOn .pad{display:block}
         k.x = Math.min(1, Math.max(0, (parseFloat(box.style.left) - 6) / room)); k.dy = Math.max(-400, Math.min(400, parseFloat(box.style.top) - rectAt(v, k.s, k.e > k.s).top + 8)); changed(); decorate(v);
       };
     };
+    if (n.gone) {
+      const b = el('button', 'goneBtn', n.text), q = el('div', 'was'); b.title = 'Show or hide the deleted words'; b.onclick = () => { setActive(v); showGone(v, n.id); };
+      box.append(grip, b, q); return box;
+    }
     t.oninput = () => {
       const k = cur(); if (!k || !R.canChangeNote(v.ch, k)) return;
       const lim = R.noteLimit(v.ch, k), cut = R.clipWords(t.value, lim);
@@ -1441,10 +1476,13 @@ body.padOn .pad{display:block}
     $('oldPick').replaceChildren(...ch.drafts.map((d, i) => { const o = el('option', '', 'Draft ' + (i + 1)); o.value = i; return o; })); $('oldPick').value = k;
     const d = ch.drafts[k], out = []; let at = 0;
     for (const para of d.text.split('\n')) {
-      const p = el('p'), end = at + para.length, near = [...d.marks, ...d.notes.map(x => [x.s, x.e, x.color])].filter(m => m[0] < end && m[1] > at);
+      const p = el('p'), end = at + para.length, near = [...d.marks, ...d.notes.filter(x => !x.gone).map(x => [x.s, x.e, x.color])].filter(m => m[0] < end && m[1] > at);
       const cuts = [...new Set([at, end, ...near.flatMap(m => [Math.max(at, m[0]), Math.min(end, m[1])])])].sort((a, b) => a - b);
       for (let i = 0; i + 1 < cuts.length; i++) p.append(el('span', near.filter(m => m[0] <= cuts[i] && m[1] >= cuts[i + 1]).map(m => m[2]).join(' '), d.text.slice(cuts[i], cuts[i + 1])));
-      out.push(p, ...d.notes.filter(x => x.s >= at && x.s <= end && x.text.trim()).sort((a, b) => a.s - b.s).map(x => el('div', 'said ' + x.color, x.text)));
+      out.push(p, ...d.notes.filter(x => x.s >= at && x.s <= end && x.text.trim()).sort((a, b) => a.s - b.s).map(x => {
+        if (!x.gone) return el('div', 'said ' + x.color, x.text);
+        const k = el('div', 'said gone'), b = el('button', 'goneBtn', x.text), q = el('div', 'was', x.gone.trim()); q.hidden = true; b.onclick = () => { q.hidden = !q.hidden; }; k.append(b, q); return k;
+      }));
       at = end + 1;
     }
     $('oldText').replaceChildren(...out); $('old').scrollTop = 0;
